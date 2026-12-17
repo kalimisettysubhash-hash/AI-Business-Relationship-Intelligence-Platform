@@ -42,7 +42,10 @@ export function createCustomersRouter(db: Database.Database): Router {
       const sort = String(req.query.sort || 'updated_at');
 
       let sql = `
-        SELECT c.*,
+        SELECT c.id, c.company_name, c.industry, c.contact_person, c.email, c.phone,
+          c.company_size, c.relationship_owner, c.relationship_status, c.health_score,
+          c.last_interaction_at, c.next_follow_up_at, c.summary_notes, c.is_demo,
+          c.created_at, c.updated_at,
           (SELECT COUNT(*) FROM interactions i WHERE i.customer_id = c.id) as interaction_count,
           (SELECT COUNT(*) FROM commitments cm WHERE cm.customer_id = c.id AND cm.status IN ('pending', 'in_progress', 'overdue')) as open_commitments_count
         FROM customers c
@@ -72,7 +75,7 @@ export function createCustomersRouter(db: Database.Database): Router {
       const rows = db.prepare(sql).all(...params);
       res.json({ customers: rows });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to fetch customers' });
+      res.status(500).json({ error: 'Failed to fetch customers' });
     }
   });
 
@@ -85,42 +88,51 @@ export function createCustomersRouter(db: Database.Database): Router {
         return;
       }
 
-      const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(id) as
+      const customer = db.prepare(`SELECT id, company_name, industry, contact_person, email, phone,
+        company_size, relationship_owner, relationship_status, health_score, last_interaction_at,
+        next_follow_up_at, summary_notes, is_demo, created_at, updated_at, hindsight_bank_id
+        FROM customers WHERE id = ?`).get(id) as
         | (Record<string, unknown> & { id: number; company_name: string; hindsight_bank_id: string })
         | undefined;
       if (!customer) {
         res.status(404).json({ error: 'Customer not found' });
         return;
       }
+      const { hindsight_bank_id: bankId, ...customerProfile } = customer;
 
-      const contacts = db.prepare('SELECT * FROM contacts WHERE customer_id = ? ORDER BY is_primary DESC, id ASC').all(id);
+      const contacts = db.prepare('SELECT id, customer_id, name, title, email, phone, is_primary FROM contacts WHERE customer_id = ? ORDER BY is_primary DESC, id ASC').all(id);
       const interactions = db
-        .prepare('SELECT * FROM interactions WHERE customer_id = ? ORDER BY interaction_date DESC, id DESC')
+        .prepare(`SELECT id, customer_id, interaction_type, interaction_date, participants, subject,
+          raw_notes, requirements_text, objections_text, pricing_text, decisions_text, promises_text,
+          next_steps_text, ai_summary, ai_status, hindsight_status, is_demo, created_at
+          FROM interactions WHERE customer_id = ? ORDER BY interaction_date DESC, id DESC`)
         .all(id);
       const facts = db
-        .prepare('SELECT * FROM extracted_facts WHERE customer_id = ? ORDER BY created_at DESC, id DESC')
+        .prepare('SELECT id, interaction_id, customer_id, category, content, source_type, resolved, created_at FROM extracted_facts WHERE customer_id = ? ORDER BY created_at DESC, id DESC')
         .all(id);
       const commitments = db
-        .prepare('SELECT * FROM commitments WHERE customer_id = ? ORDER BY CASE status WHEN \'overdue\' THEN 0 WHEN \'pending\' THEN 1 ELSE 2 END, due_date ASC NULLS LAST')
+        .prepare(`SELECT id, customer_id, interaction_id, title, description, responsible_person,
+          due_date, priority, status, is_demo, created_at FROM commitments WHERE customer_id = ?
+          ORDER BY CASE status WHEN 'overdue' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, due_date ASC NULLS LAST`)
         .all(id);
 
       const recalled = await recallCustomerMemories(db, {
         customerId: id,
-        bankId: customer.hindsight_bank_id,
+        bankId,
         query: `Key requirements, objections, pricing, decisions, and preferences for ${customer.company_name}`,
         limit: 10,
       });
 
       res.json({
-        customer,
+        customer: customerProfile,
         contacts,
         interactions,
         facts,
         commitments,
-        memories: recalled,
+        memories: { memories: recalled.memories.map(({ id, text, type, context, occurred_start, isDemo }) => ({ id, text, type, context, occurred_start, isDemo })) },
       });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load customer profile' });
+      res.status(500).json({ error: 'Failed to load customer profile' });
     }
   });
 
@@ -165,11 +177,13 @@ export function createCustomersRouter(db: Database.Database): Router {
         return customerId;
       });
       const customerId = createCustomer();
-      const created = db.prepare('SELECT * FROM customers WHERE id = ?').get(customerId);
-      const hindsightProvisioning = await provisionCustomerMemoryBank(db, { customerId, bankId });
-      res.status(201).json({ customer: created, hindsightProvisioning });
+      const created = db.prepare(`SELECT id, company_name, industry, contact_person, email, phone,
+        company_size, relationship_owner, relationship_status, health_score, last_interaction_at,
+        next_follow_up_at, summary_notes, is_demo, created_at, updated_at FROM customers WHERE id = ?`).get(customerId);
+      await provisionCustomerMemoryBank(db, { customerId, bankId });
+      res.status(201).json({ customer: created });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to create customer' });
+      res.status(500).json({ error: 'Failed to create customer' });
     }
   });
 
@@ -220,10 +234,12 @@ export function createCustomersRouter(db: Database.Database): Router {
         id
       );
 
-      const updated = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
+      const updated = db.prepare(`SELECT id, company_name, industry, contact_person, email, phone,
+        company_size, relationship_owner, relationship_status, health_score, last_interaction_at,
+        next_follow_up_at, summary_notes, is_demo, created_at, updated_at FROM customers WHERE id = ?`).get(id);
       res.json({ customer: updated });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update customer' });
+      res.status(500).json({ error: 'Failed to update customer' });
     }
   });
 
@@ -237,7 +253,7 @@ export function createCustomersRouter(db: Database.Database): Router {
       }
       res.json({ deleted: true, id });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete customer' });
+      res.status(500).json({ error: 'Failed to delete customer' });
     }
   });
 
@@ -258,9 +274,9 @@ export function createCustomersRouter(db: Database.Database): Router {
         query: `Synthesize the evolving relationship history, key requirements, recurring objections, pricing status, and next best actions for ${customer.company_name}.`,
       });
 
-      res.json({ reflection });
+      res.json({ reflection: { text: reflection.text } });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to generate intelligence' });
+      res.status(500).json({ error: 'Failed to generate intelligence' });
     }
   });
 

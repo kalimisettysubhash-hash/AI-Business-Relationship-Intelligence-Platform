@@ -143,7 +143,10 @@ export function createInteractionsRouter(db: Database.Database): Router {
       const search = String(req.query.search || '').trim().toLowerCase();
 
       let sql = `
-        SELECT i.*, cu.company_name
+        SELECT i.id, i.customer_id, i.interaction_type, i.interaction_date, i.participants,
+          i.subject, i.raw_notes, i.requirements_text, i.objections_text, i.pricing_text,
+          i.decisions_text, i.promises_text, i.next_steps_text, i.ai_summary, i.ai_status,
+          i.hindsight_status, i.is_demo, i.created_at, cu.company_name
         FROM interactions i
         JOIN customers cu ON cu.id = i.customer_id
         WHERE 1=1
@@ -168,7 +171,7 @@ export function createInteractionsRouter(db: Database.Database): Router {
       const rows = db.prepare(sql).all(...params);
       res.json({ interactions: rows });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to fetch interactions' });
+      res.status(500).json({ error: 'Failed to fetch interactions' });
     }
   });
 
@@ -236,12 +239,19 @@ export function createInteractionsRouter(db: Database.Database): Router {
 
       const processing = await processInteractionPipeline(db, interactionId, customer, d);
       const saved = db
-        .prepare('SELECT i.*, cu.company_name FROM interactions i JOIN customers cu ON cu.id = i.customer_id WHERE i.id = ?')
+        .prepare(`SELECT i.id, i.customer_id, i.interaction_type, i.interaction_date, i.participants,
+          i.subject, i.raw_notes, i.requirements_text, i.objections_text, i.pricing_text,
+          i.decisions_text, i.promises_text, i.next_steps_text, i.ai_summary, i.ai_status,
+          i.hindsight_status, i.is_demo, i.created_at, cu.company_name
+          FROM interactions i JOIN customers cu ON cu.id = i.customer_id WHERE i.id = ?`)
         .get(interactionId);
 
       const responseBody = {
         interaction: saved,
-        processing,
+        processing: {
+          ai: { status: processing.ai.status, extracted: processing.ai.extracted },
+          hindsight: { status: processing.hindsight.status },
+        },
       };
       if (idempotencyKey) {
         db.prepare(`
@@ -251,7 +261,7 @@ export function createInteractionsRouter(db: Database.Database): Router {
       }
       res.status(201).json(responseBody);
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to record interaction' });
+      res.status(500).json({ error: 'Failed to record interaction' });
     }
   });
 
@@ -278,12 +288,22 @@ export function createInteractionsRouter(db: Database.Database): Router {
 
       const processing = await processInteractionPipeline(db, id, customer, interaction);
       const updated = db
-        .prepare('SELECT i.*, cu.company_name FROM interactions i JOIN customers cu ON cu.id = i.customer_id WHERE i.id = ?')
+        .prepare(`SELECT i.id, i.customer_id, i.interaction_type, i.interaction_date, i.participants,
+          i.subject, i.raw_notes, i.requirements_text, i.objections_text, i.pricing_text,
+          i.decisions_text, i.promises_text, i.next_steps_text, i.ai_summary, i.ai_status,
+          i.hindsight_status, i.is_demo, i.created_at, cu.company_name
+          FROM interactions i JOIN customers cu ON cu.id = i.customer_id WHERE i.id = ?`)
         .get(id);
 
-      res.json({ interaction: updated, processing });
+      res.json({
+        interaction: updated,
+        processing: {
+          ai: { status: processing.ai.status, extracted: processing.ai.extracted },
+          hindsight: { status: processing.hindsight.status },
+        },
+      });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Retry failed' });
+      res.status(500).json({ error: 'Retry failed' });
     }
   });
 

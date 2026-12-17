@@ -20,7 +20,7 @@ export function createInsightsRouter(db: Database.Database): Router {
 
       res.json({ insights });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to compute insights' });
+      res.status(500).json({ error: 'Failed to compute insights' });
     }
   });
 

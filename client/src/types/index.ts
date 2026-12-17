@@ -28,7 +28,7 @@ export interface Customer {
   health_score: number;
   last_interaction_at: string | null;
   next_follow_up_at: string | null;
-  hindsight_bank_id: string;
+  hindsight_bank_id?: string;
   summary_notes: string;
   is_demo: number;
   interaction_count?: number;

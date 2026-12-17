@@ -187,6 +187,21 @@ CREATE TABLE IF NOT EXISTS idempotency_records (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS auth_password_overrides (
+  principal TEXT PRIMARY KEY CHECK (principal IN ('admin', 'member')),
+  salt TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  token_hash TEXT PRIMARY KEY,
+  principal TEXT NOT NULL CHECK (principal IN ('admin', 'member')),
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_interactions_customer ON interactions(customer_id);
 CREATE INDEX IF NOT EXISTS idx_commitments_customer ON commitments(customer_id);
 CREATE INDEX IF NOT EXISTS idx_commitments_status ON commitments(status);

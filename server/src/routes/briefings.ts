@@ -17,7 +17,7 @@ export function createBriefingsRouter(db: Database.Database): Router {
     try {
       const customerId = req.query.customer_id ? Number(req.query.customer_id) : null;
       let sql = `
-        SELECT b.*, cu.company_name
+        SELECT b.id, b.customer_id, b.objective, b.content_json, b.created_at, cu.company_name
         FROM briefings b
         JOIN customers cu ON cu.id = b.customer_id
       `;
@@ -28,13 +28,13 @@ export function createBriefingsRouter(db: Database.Database): Router {
       }
       sql += ' ORDER BY b.created_at DESC, b.id DESC';
       const rows = db.prepare(sql).all(...params) as Array<Record<string, unknown> & { content_json: string }>;
-      const briefings = rows.map((r) => ({
+      const briefings = rows.map(({ content_json, ...r }) => ({
         ...r,
-        content: JSON.parse(r.content_json),
+        content: JSON.parse(content_json),
       }));
       res.json({ briefings });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load briefings' });
+      res.status(500).json({ error: 'Failed to load briefings' });
     }
   });
 
@@ -96,7 +96,7 @@ export function createBriefingsRouter(db: Database.Database): Router {
       }>;
 
       const recallQuery = objective
-        ? `${objective} — requirements, objections, pricing, decisions, preferences for ${customer.company_name}`
+        ? `${objective} â€” requirements, objections, pricing, decisions, preferences for ${customer.company_name}`
         : `Complete relationship history, requirements, objections, pricing, decisions, and preferences for ${customer.company_name}`;
 
       const recalled = await recallCustomerMemories(db, {
@@ -130,7 +130,8 @@ export function createBriefingsRouter(db: Database.Database): Router {
 
       const savedId = Number(info.lastInsertRowid);
       const saved = db
-        .prepare('SELECT b.*, cu.company_name FROM briefings b JOIN customers cu ON cu.id = b.customer_id WHERE b.id = ?')
+        .prepare(`SELECT b.id, b.customer_id, b.objective, b.created_at, cu.company_name
+          FROM briefings b JOIN customers cu ON cu.id = b.customer_id WHERE b.id = ?`)
         .get(savedId) as Record<string, unknown>;
 
       res.status(201).json({
@@ -138,12 +139,12 @@ export function createBriefingsRouter(db: Database.Database): Router {
           ...saved,
           content: llmResult.briefing,
         },
-        memoriesRecalled: recalled.memories,
-        memoryMode: recalled.mode,
-        llmError: llmResult.error || null,
+        memoriesRecalled: recalled.memories.map(({ id, text, type, context, occurred_start, isDemo }) => ({
+          id, text, type, context, occurred_start, isDemo,
+        })),
       });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to generate briefing' });
+      res.status(500).json({ error: 'Failed to generate briefing' });
     }
   });
 

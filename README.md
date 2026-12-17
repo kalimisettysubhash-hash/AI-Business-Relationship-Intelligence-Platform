@@ -191,5 +191,11 @@ npm run build
 
 ## Known Limitations
 
-- **Prototype Access Control**: This is a single-user local/demo prototype without multi-tenant authentication or RBAC.
+- **Shared workspace data**: Authentication distinguishes administrator and member roles, and technical settings and memory tools require an administrator. Both roles currently use the same SQLite customer workspace; there is no per-user ownership or tenant isolation. Do not provide accounts to separate businesses or users who must not see one another's records.
+- **Session and rate-limit storage**: Browser sessions and request counters are held in the server process. Sessions expire after eight hours. Deployments with multiple server instances need shared session and rate-limit storage before scaling horizontally.
+- **Google sign-in**: Google OAuth is not implemented. The sign-in page keeps the option disabled; client credentials alone are not sufficient without a provider callback and verified account mapping.
+- **Password recovery**: The token-based recovery flow is optional and sends through Resend. Configure `PROMISE_ADMIN_EMAIL` and/or `PROMISE_MEMBER_EMAIL`, `RESEND_API_KEY`, `SUPPORTMIND_FROM_EMAIL` (a verified Resend sender), and an HTTPS `SUPPORTMIND_PUBLIC_URL`. Tokens are single-use, expire in 30 minutes, and are stored hashed. Until configured, users must contact their workspace administrator.
+- **Demo reset**: Administrator reset is refused while any non-demo customer record exists.
 - **Demo Mode Fallback**: Without `GROQ_API_KEY` and `HINDSIGHT_API_KEY`, extraction and memory recall use local deterministic rules and SQLite `demo_memories` rather than live LLM reasoning or Hindsight's TEMPR engine.
+
+The public marketing site is served at `/`; sign-in and password recovery are at `/sign-in`, `/forgot-password`, and `/reset-password`. The authenticated workspace is served under `/app`. Technical settings and Memory Center APIs are administrator-only. Customer records remain shared by all authenticated workspace accounts as described above.

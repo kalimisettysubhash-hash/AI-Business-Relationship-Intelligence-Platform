@@ -49,7 +49,7 @@ export function MemoryCenterPage() {
       const [stRes, logRes, cuRes] = await Promise.all([
         api.get<{ status: SystemStatus['hindsight']; stats: typeof stats }>('/memory/status'),
         api.get<{ logs: MemoryLog[] }>('/memory/logs?limit=25'),
-        api.get<{ customers: Customer[] }>('/customers'),
+        api.get<{ customers: Customer[] }>('/memory/customers'),
       ]);
       setStatus(stRes.status);
       setStats(stRes.stats);

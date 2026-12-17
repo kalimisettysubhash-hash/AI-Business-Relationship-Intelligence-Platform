@@ -6,6 +6,7 @@ import {
   recallCustomerMemories,
   reflectCustomerMemories,
 } from '../services/hindsightService.js';
+import { requireAdmin } from '../auth.js';
 
 const RecallRequestSchema = z.object({
   customer_id: z.coerce.number().int().positive(),
@@ -15,6 +16,7 @@ const RecallRequestSchema = z.object({
 
 export function createMemoryRouter(db: Database.Database): Router {
   const router = Router();
+  router.use(requireAdmin);
 
   router.get('/status', async (_req, res) => {
     try {
@@ -32,7 +34,7 @@ export function createMemoryRouter(db: Database.Database): Router {
 
       res.json({ status, stats: totals });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to get memory status' });
+      res.status(500).json({ error: 'Failed to get memory status' });
     }
   });
 
@@ -57,8 +59,13 @@ export function createMemoryRouter(db: Database.Database): Router {
       const logs = db.prepare(sql).all(...params);
       res.json({ logs });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to fetch memory logs' });
+      res.status(500).json({ error: 'Failed to fetch memory logs' });
     }
+  });
+
+  router.get('/customers', (_req, res) => {
+    const customers = db.prepare('SELECT id, company_name, hindsight_bank_id, is_demo FROM customers ORDER BY company_name').all();
+    res.json({ customers });
   });
 
   router.get('/customer/:customerId', async (req, res) => {
@@ -81,7 +88,7 @@ export function createMemoryRouter(db: Database.Database): Router {
 
       res.json({ customer, result });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load customer memories' });
+      res.status(500).json({ error: 'Failed to load customer memories' });
     }
   });
 
@@ -111,7 +118,7 @@ export function createMemoryRouter(db: Database.Database): Router {
 
       res.json({ customer, result });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Recall failed' });
+      res.status(500).json({ error: 'Recall failed' });
     }
   });
 
@@ -140,7 +147,7 @@ export function createMemoryRouter(db: Database.Database): Router {
 
       res.json({ customer, result });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Reflect failed' });
+      res.status(500).json({ error: 'Reflect failed' });
     }
   });
 

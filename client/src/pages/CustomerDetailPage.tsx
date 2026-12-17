@@ -25,11 +25,7 @@ interface ProfileResponse {
   facts: ExtractedFact[];
   commitments: Commitment[];
   memories: {
-    success: boolean;
-    mode: 'cloud' | 'local' | 'demo';
-    isDemo: boolean;
     memories: RecalledMemory[];
-    error?: string;
   };
 }
 
@@ -39,7 +35,7 @@ export function CustomerDetailPage() {
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [intelligence, setIntelligence] = useState<{ text: string; mode: string; isDemo: boolean; error?: string } | null>(null);
+  const [intelligence, setIntelligence] = useState<{ text: string } | null>(null);
   const [reflecting, setReflecting] = useState(false);
 
   const loadProfile = async () => {
@@ -64,7 +60,7 @@ export function CustomerDetailPage() {
     setReflecting(true);
     try {
       const res = await api.post<{
-        reflection: { text: string; mode: string; isDemo: boolean; error?: string };
+        reflection: { text: string };
       }>(`/customers/${id}/intelligence`, {});
       setIntelligence(res.reflection);
     } catch (err) {
@@ -92,7 +88,7 @@ export function CustomerDetailPage() {
       <div className="space-y-4">
         <button
           type="button"
-          onClick={() => navigate('/customers')}
+          onClick={() => navigate('/app/customers')}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Customers
@@ -115,7 +111,7 @@ export function CustomerDetailPage() {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('/customers')}
+            onClick={() => navigate('/app/customers')}
             className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-2xs"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -137,14 +133,14 @@ export function CustomerDetailPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => navigate(`/interactions?new=1&customerId=${customer.id}`)}
+            onClick={() => navigate(`/app/interactions?new=1&customerId=${customer.id}`)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 shadow-2xs"
           >
             <Plus className="w-3.5 h-3.5" /> Record Interaction
           </button>
           <button
             type="button"
-            onClick={() => navigate(`/briefings?customerId=${customer.id}`)}
+            onClick={() => navigate(`/app/briefings?customerId=${customer.id}`)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-xs"
           >
             <FileText className="w-3.5 h-3.5" /> Generate Meeting Briefing
@@ -209,7 +205,6 @@ export function CustomerDetailPage() {
             )}
 
             <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400">
-              Memory Bank: <code className="text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">{customer.hindsight_bank_id}</code>
             </div>
           </div>
 
@@ -249,15 +244,12 @@ export function CustomerDetailPage() {
 
         {/* Right Main Intelligence & Timeline Column */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Hindsight AI Relationship Intelligence */}
+          {/* Relationship intelligence */}
           <div className="bg-white rounded-2xl border border-indigo-200/80 p-5 shadow-2xs space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div className="flex items-center gap-2">
                 <BrainCircuit className="w-4 h-4 text-indigo-600" />
-                <h2 className="text-sm font-semibold text-slate-900">Hindsight Relationship Intelligence</h2>
-                <Badge dot variant={memories.isDemo ? 'amber' : 'emerald'}>
-                  {memories.isDemo ? 'Demo Memory' : `Hindsight ${memories.mode}`}
-                </Badge>
+                <h2 className="text-sm font-semibold text-slate-900">Relationship context</h2>
               </div>
               <button
                 type="button"
@@ -331,8 +323,9 @@ export function CustomerDetailPage() {
                     </div>
                     <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                       <Badge variant="neutral">{it.interaction_type}</Badge>
-                      <Badge variant={statusVariant(it.ai_status)}>AI: {it.ai_status}</Badge>
-                      <Badge variant={statusVariant(it.hindsight_status)}>Memory: {it.hindsight_status}</Badge>
+                      <Badge variant={it.ai_status === 'failed' ? 'amber' : 'emerald'}>
+                        {it.ai_status === 'failed' ? 'Summary needs review' : 'Context captured'}
+                      </Badge>
                     </div>
                     <p className="text-xs text-slate-600 mt-2 leading-relaxed">{it.ai_summary || it.raw_notes}</p>
                   </div>

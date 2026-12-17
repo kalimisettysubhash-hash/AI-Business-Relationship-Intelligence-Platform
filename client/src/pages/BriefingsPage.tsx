@@ -56,7 +56,6 @@ export function BriefingsPage() {
       const res = await api.post<{
         briefing: Briefing;
         memoriesRecalled: RecalledMemory[];
-        llmError: string | null;
       }>('/briefings/generate', {
         customer_id: Number(selectedCustomerId),
         objective,
@@ -104,7 +103,7 @@ export function BriefingsPage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900">Meeting Briefings</h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          AI briefing workspace grounded in Hindsight memory recall, open commitments, and historical discussions.
+          Prepare for customer meetings with account history, open commitments, and recorded discussions.
         </p>
       </div>
 
@@ -208,12 +207,7 @@ export function BriefingsPage() {
                       <h2 className="text-base font-semibold text-slate-900">
                         {activeBriefing.company_name} — Executive Briefing
                       </h2>
-                      <Badge dot variant={activeBriefing.hindsight_used ? 'emerald' : 'amber'}>
-                        {activeBriefing.hindsight_used ? 'Hindsight Recalled' : 'DB + Demo Memory'}
-                      </Badge>
-                      <Badge variant={activeBriefing.llm_mode === 'groq' ? 'indigo' : 'neutral'}>
-                        LLM: {activeBriefing.llm_mode}
-                      </Badge>
+                      <Badge dot variant="emerald">Context included</Badge>
                     </div>
                     {activeBriefing.objective && (
                       <p className="text-xs text-slate-600 mt-1">
@@ -245,7 +239,7 @@ export function BriefingsPage() {
               {recalledMemories.length > 0 && (
                 <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100">
                   <div className="text-xs font-semibold text-indigo-900 mb-1.5">
-                    Hindsight Memories Grounding This Brief ({recalledMemories.length})
+                    Related account history ({recalledMemories.length})
                   </div>
                   <ul className="space-y-1 text-xs text-indigo-950/80">
                     {recalledMemories.slice(0, 4).map((m) => (

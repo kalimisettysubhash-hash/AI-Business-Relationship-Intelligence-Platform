@@ -1,8 +1,6 @@
 import { Router } from 'express';
 import type Database from 'better-sqlite3';
 import { generateDataBackedInsights, syncOverdueCommitments } from '../services/intelligenceService.js';
-import { getHindsightConnectionStatus } from '../services/hindsightService.js';
-import { getEffectiveLlmConfig } from '../services/llmService.js';
 
 export function createDashboardRouter(db: Database.Database): Router {
   const router = Router();
@@ -39,7 +37,8 @@ export function createDashboardRouter(db: Database.Database): Router {
 
       const pendingCommitmentsList = db
         .prepare(`
-          SELECT cm.*, cu.company_name
+          SELECT cm.id, cm.customer_id, cm.title, cm.description, cm.responsible_person,
+                 cm.due_date, cm.priority, cm.status, cm.is_demo, cm.created_at, cu.company_name
           FROM commitments cm
           JOIN customers cu ON cu.id = cm.customer_id
           WHERE cm.status IN ('pending', 'in_progress', 'overdue')
@@ -50,7 +49,9 @@ export function createDashboardRouter(db: Database.Database): Router {
 
       const recentInteractions = db
         .prepare(`
-          SELECT i.*, cu.company_name
+          SELECT i.id, i.customer_id, i.interaction_type, i.interaction_date, i.participants,
+                 i.subject, i.ai_summary, i.ai_status, i.hindsight_status, i.is_demo, i.created_at,
+                 cu.company_name
           FROM interactions i
           JOIN customers cu ON cu.id = i.customer_id
           ORDER BY i.interaction_date DESC, i.id DESC
@@ -59,9 +60,6 @@ export function createDashboardRouter(db: Database.Database): Router {
         .all();
 
       const insights = generateDataBackedInsights(db).slice(0, 5);
-      const hindsightStatus = await getHindsightConnectionStatus(db);
-      const llmStatus = getEffectiveLlmConfig(db);
-
       res.json({
         metrics: {
           totalCustomers,
@@ -75,13 +73,9 @@ export function createDashboardRouter(db: Database.Database): Router {
         pendingCommitments: pendingCommitmentsList,
         recentInteractions,
         insights,
-        systemStatus: {
-          hindsight: hindsightStatus,
-          llm: llmStatus,
-        },
       });
-    } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load dashboard' });
+    } catch {
+      res.status(500).json({ error: 'Failed to load dashboard' });
     }
   });
 

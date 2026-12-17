@@ -113,7 +113,7 @@ export function InsightsPage() {
                 {ins.customer_id && (
                   <button
                     type="button"
-                    onClick={() => navigate(`/customers/${ins.customer_id}`)}
+                    onClick={() => navigate(`/app/customers/${ins.customer_id}`)}
                     className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 self-start"
                   >
                     Open {ins.company_name} <ArrowRight className="w-3.5 h-3.5" />

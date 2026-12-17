@@ -119,7 +119,7 @@ export function createAssistantRouter(db: Database.Database): Router {
         memoryMode = recalled.mode;
         if (!recalled.success) {
           res.status(503).json({
-            error: `Customer memory retrieval failed; no answer was generated. ${recalled.error || 'Hindsight is unavailable.'}`,
+            error: 'Unable to prepare an answer for this customer right now. Please try again later.',
             memory: {
               mode: recalled.mode,
               retrieval: { success: false, isDemo: recalled.isDemo, count: 0 },
@@ -135,7 +135,7 @@ export function createAssistantRouter(db: Database.Database): Router {
             `Hindsight Recalled Memories (${recalled.isDemo ? 'Demo Store' : recalled.mode}):\n` +
               recalled.memories.map((m) => `- [${m.type}] ${m.text}`).join('\n')
           );
-          sources.push({ type: 'memory', label: `${recalled.memories.length} memory item(s) (${recalled.isDemo ? 'Demo' : 'Hindsight'})` });
+          sources.push({ type: 'memory', label: `${recalled.memories.length} related context item(s)` });
         }
         if (facts.length > 0) {
           sections.push('Extracted Facts:\n' + facts.map((f) => `- [${f.category}] ${f.content}`).join('\n'));
@@ -164,7 +164,7 @@ export function createAssistantRouter(db: Database.Database): Router {
 
         if (llmReply.error) {
           res.status(502).json({
-            error: `AI response generation failed. ${llmReply.error}`,
+            error: 'Unable to generate an answer right now. Please try again later.',
             memory: {
               mode: recalled.mode,
               retrieval: { success: true, isDemo: recalled.isDemo, count: recalled.memories.length },
@@ -225,10 +225,8 @@ export function createAssistantRouter(db: Database.Database): Router {
         }
 
         const memoryWarning = retention.error
-          ? `The answer was generated, but customer memory could not be saved: ${retention.error}`
-          : recalled.isDemo
-            ? 'Demo Memory Mode is active; this information is stored only in the local demo memory store.'
-            : undefined;
+          ? 'The answer is ready, but customer context could not be updated.'
+          : undefined;
 
         res.json({
           answer: llmReply.answer,
@@ -293,7 +291,7 @@ export function createAssistantRouter(db: Database.Database): Router {
       });
 
       if (llmReply.error) {
-        res.status(502).json({ error: `AI response generation failed. ${llmReply.error}` });
+        res.status(502).json({ error: 'Unable to generate an answer right now. Please try again later.' });
         return;
       }
 
@@ -311,7 +309,7 @@ export function createAssistantRouter(db: Database.Database): Router {
         },
       });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Assistant request failed' });
+      res.status(500).json({ error: 'Assistant request failed' });
     }
   });
 

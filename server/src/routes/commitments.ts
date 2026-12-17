@@ -25,7 +25,9 @@ export function createCommitmentsRouter(db: Database.Database): Router {
       const priority = String(req.query.priority || '').trim();
 
       let sql = `
-        SELECT cm.*, cu.company_name, i.subject as source_interaction_subject
+        SELECT cm.id, cm.customer_id, cm.interaction_id, cm.title, cm.description,
+          cm.responsible_person, cm.due_date, cm.priority, cm.status, cm.is_demo,
+          cm.created_at, cu.company_name, i.subject as source_interaction_subject
         FROM commitments cm
         JOIN customers cu ON cu.id = cm.customer_id
         LEFT JOIN interactions i ON i.id = cm.interaction_id
@@ -50,7 +52,7 @@ export function createCommitmentsRouter(db: Database.Database): Router {
       const rows = db.prepare(sql).all(...params);
       res.json({ commitments: rows });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to fetch commitments' });
+      res.status(500).json({ error: 'Failed to fetch commitments' });
     }
   });
 
@@ -83,7 +85,9 @@ export function createCommitmentsRouter(db: Database.Database): Router {
 
       const created = db
         .prepare(`
-          SELECT cm.*, cu.company_name
+          SELECT cm.id, cm.customer_id, cm.interaction_id, cm.title, cm.description,
+            cm.responsible_person, cm.due_date, cm.priority, cm.status, cm.is_demo,
+            cm.created_at, cu.company_name
           FROM commitments cm
           JOIN customers cu ON cu.id = cm.customer_id
           WHERE cm.id = ?
@@ -91,7 +95,7 @@ export function createCommitmentsRouter(db: Database.Database): Router {
         .get(Number(info.lastInsertRowid));
       res.status(201).json({ commitment: created });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to create commitment' });
+      res.status(500).json({ error: 'Failed to create commitment' });
     }
   });
 
@@ -134,7 +138,9 @@ export function createCommitmentsRouter(db: Database.Database): Router {
 
       const updated = db
         .prepare(`
-          SELECT cm.*, cu.company_name
+          SELECT cm.id, cm.customer_id, cm.interaction_id, cm.title, cm.description,
+            cm.responsible_person, cm.due_date, cm.priority, cm.status, cm.is_demo,
+            cm.created_at, cu.company_name
           FROM commitments cm
           JOIN customers cu ON cu.id = cm.customer_id
           WHERE cm.id = ?
@@ -142,7 +148,7 @@ export function createCommitmentsRouter(db: Database.Database): Router {
         .get(id);
       res.json({ commitment: updated });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update commitment' });
+      res.status(500).json({ error: 'Failed to update commitment' });
     }
   });
 
@@ -156,7 +162,7 @@ export function createCommitmentsRouter(db: Database.Database): Router {
       }
       res.json({ deleted: true, id });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete commitment' });
+      res.status(500).json({ error: 'Failed to delete commitment' });
     }
   });
 

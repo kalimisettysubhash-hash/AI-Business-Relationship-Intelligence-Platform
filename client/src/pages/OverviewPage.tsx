@@ -25,7 +25,7 @@ import {
   Cell,
 } from 'recharts';
 import { api } from '../api/client';
-import type { Commitment, Insight, Interaction, SystemStatus } from '../types';
+import type { Commitment, Insight, Interaction } from '../types';
 import { Badge, statusVariant } from '../components/ui/Badge';
 import { CompanyAvatar } from '../components/ui/CompanyAvatar';
 import { useToast } from '../components/ui/Toast';
@@ -49,7 +49,6 @@ interface DashboardData {
   pendingCommitments: Commitment[];
   recentInteractions: Interaction[];
   insights: Insight[];
-  systemStatus: SystemStatus;
 }
 
 export function OverviewPage() {
@@ -57,21 +56,14 @@ export function OverviewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState<number | null>(null);
-  const [displayName, setDisplayName] = useState('Alex Rivera');
   const navigate = useNavigate();
   const { notify } = useToast();
 
   const loadDashboard = async () => {
     try {
       setError('');
-      const [res, settings] = await Promise.all([
-        api.get<DashboardData>('/dashboard'),
-        api
-          .get<{ user?: { name: string } }>('/settings')
-          .catch(() => ({ user: undefined })),
-      ]);
+      const res = await api.get<DashboardData>('/dashboard');
       setData(res);
-      if (settings.user?.name) setDisplayName(settings.user.name);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load command center');
     } finally {
@@ -120,11 +112,8 @@ export function OverviewPage() {
     );
   }
 
-  const { metrics, insights, pendingCommitments, recentInteractions, customerHealthChart, systemStatus } = data;
+  const { metrics, insights, pendingCommitments, recentInteractions, customerHealthChart } = data;
   const topAlert = insights.find((i) => i.severity === 'high');
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const firstName = displayName.trim().split(/\s+/)[0] || 'there';
 
   const dailyBriefSummary = [
     `Tracking ${metrics.totalCustomers} customer relationships (${metrics.activeRelationships} active/expanding) across ${metrics.interactionsRecorded} recorded interactions.`,
@@ -137,28 +126,21 @@ export function OverviewPage() {
     .join(' ');
 
   const kpis = [
-    { label: 'Total Accounts', value: metrics.totalCustomers, tone: 'text-[#111827]', icon: Users, iconBg: 'bg-slate-100 text-slate-600', onClick: () => navigate('/customers') },
-    { label: 'Active & Expanding', value: metrics.activeRelationships, tone: 'text-[#10B981]', icon: TrendingUp, iconBg: 'bg-emerald-50 text-[#10B981]', onClick: () => navigate('/customers') },
-    { label: 'Interactions Logged', value: metrics.interactionsRecorded, tone: 'text-[#4F46E5]', icon: MessageSquare, iconBg: 'bg-indigo-50 text-[#4F46E5]', onClick: () => navigate('/interactions') },
-    { label: 'Pending Promises', value: metrics.pendingCommitments, tone: 'text-[#F59E0B]', icon: Clock, iconBg: 'bg-amber-50 text-[#F59E0B]', onClick: () => navigate('/commitments') },
-    { label: 'Overdue Promises', value: metrics.overdueCommitments, tone: 'text-[#EF4444]', icon: AlertTriangle, iconBg: 'bg-rose-50 text-[#EF4444]', onClick: () => navigate('/commitments') },
-    { label: 'High-Risk Accounts', value: metrics.highRiskRelationships, tone: 'text-[#EF4444]', icon: ShieldAlert, iconBg: 'bg-rose-50 text-[#EF4444]', onClick: () => navigate('/insights') },
+    { label: 'Total Accounts', value: metrics.totalCustomers, tone: 'text-[#111827]', icon: Users, iconBg: 'bg-slate-100 text-slate-600', onClick: () => navigate('/app/customers') },
+    { label: 'Active & Expanding', value: metrics.activeRelationships, tone: 'text-[#10B981]', icon: TrendingUp, iconBg: 'bg-emerald-50 text-[#10B981]', onClick: () => navigate('/app/customers') },
+    { label: 'Interactions Logged', value: metrics.interactionsRecorded, tone: 'text-[#4F46E5]', icon: MessageSquare, iconBg: 'bg-indigo-50 text-[#4F46E5]', onClick: () => navigate('/app/interactions') },
+    { label: 'Pending Promises', value: metrics.pendingCommitments, tone: 'text-[#F59E0B]', icon: Clock, iconBg: 'bg-amber-50 text-[#F59E0B]', onClick: () => navigate('/app/commitments') },
+    { label: 'Overdue Promises', value: metrics.overdueCommitments, tone: 'text-[#EF4444]', icon: AlertTriangle, iconBg: 'bg-rose-50 text-[#EF4444]', onClick: () => navigate('/app/commitments') },
+    { label: 'High-Risk Accounts', value: metrics.highRiskRelationships, tone: 'text-[#EF4444]', icon: ShieldAlert, iconBg: 'bg-rose-50 text-[#EF4444]', onClick: () => navigate('/app/insights') },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Personalized Welcome & Actions */}
+      {/* Relationship overview and quick actions */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-              {greeting}, {firstName}
-            </h1>
-            <Badge dot variant={systemStatus.hindsight.connected ? 'emerald' : 'amber'}>
-              {systemStatus.hindsight.connected
-                ? `Hindsight ${systemStatus.hindsight.mode}`
-                : 'Demo Memory Mode'}
-            </Badge>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">Relationship overview</h1>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Your relationships. Remembered. Understood. — Here is your relationship intelligence briefing for today.
@@ -168,21 +150,21 @@ export function OverviewPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => navigate('/customers?new=1')}
+            onClick={() => navigate('/app/customers?new=1')}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-slate-200/90 rounded-lg text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
           >
             <Plus className="w-3.5 h-3.5" /> Add Customer
           </button>
           <button
             type="button"
-            onClick={() => navigate('/briefings')}
+            onClick={() => navigate('/app/briefings')}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-slate-200/90 rounded-lg text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
           >
             <FileText className="w-3.5 h-3.5" /> Prepare Briefing
           </button>
           <button
             type="button"
-            onClick={() => navigate('/interactions?new=1')}
+            onClick={() => navigate('/app/interactions?new=1')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-xs transition-colors"
           >
             <MessageSquare className="w-3.5 h-3.5" /> Record Interaction
@@ -207,7 +189,7 @@ export function OverviewPage() {
         {topAlert?.customer_id && (
           <button
             type="button"
-            onClick={() => navigate(`/customers/${topAlert.customer_id}`)}
+            onClick={() => navigate(`/app/customers/${topAlert.customer_id}`)}
             className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors self-start sm:self-center"
           >
             Inspect {topAlert.company_name} <ArrowRight className="w-3.5 h-3.5" />
@@ -248,7 +230,7 @@ export function OverviewPage() {
               </div>
               <button
                 type="button"
-                onClick={() => navigate('/insights')}
+                onClick={() => navigate('/app/insights')}
                 className="text-xs font-medium text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
               >
                 All insights <ArrowRight className="w-3 h-3" />
@@ -258,7 +240,7 @@ export function OverviewPage() {
               {insights.slice(0, 4).map((ins) => (
                 <div
                   key={ins.id}
-                  onClick={() => ins.customer_id && navigate(`/customers/${ins.customer_id}`)}
+                  onClick={() => ins.customer_id && navigate(`/app/customers/${ins.customer_id}`)}
                   className="p-3.5 rounded-xl border border-slate-200/70 bg-slate-50/50 hover:bg-white hover:border-indigo-200 cursor-pointer transition-all"
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
@@ -290,7 +272,7 @@ export function OverviewPage() {
               </div>
               <button
                 type="button"
-                onClick={() => navigate('/customers')}
+                onClick={() => navigate('/app/customers')}
                 className="text-xs font-medium text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
               >
                 Directory <ArrowRight className="w-3 h-3" />
@@ -332,7 +314,7 @@ export function OverviewPage() {
               <h2 className="text-sm font-semibold text-slate-900">Commitments Queue</h2>
               <button
                 type="button"
-                onClick={() => navigate('/commitments')}
+                onClick={() => navigate('/app/commitments')}
                 className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
               >
                 Manage all
@@ -377,7 +359,7 @@ export function OverviewPage() {
               <h2 className="text-sm font-semibold text-slate-900">Recent Interactions</h2>
               <button
                 type="button"
-                onClick={() => navigate('/interactions')}
+                onClick={() => navigate('/app/interactions')}
                 className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
               >
                 Timeline
@@ -390,7 +372,7 @@ export function OverviewPage() {
                 {recentInteractions.slice(0, 4).map((it) => (
                   <div
                     key={it.id}
-                    onClick={() => navigate(`/customers/${it.customer_id}`)}
+                    onClick={() => navigate(`/app/customers/${it.customer_id}`)}
                     className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-slate-200 cursor-pointer transition-all"
                   >
                     <div className="flex items-center justify-between gap-2">

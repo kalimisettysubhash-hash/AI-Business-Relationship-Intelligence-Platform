@@ -14,44 +14,41 @@ import {
   ChevronRight,
   History,
   LogOut,
+  Check,
+  ClipboardList,
 } from 'lucide-react';
 import { api } from '../api/client';
-import type { Insight, SystemStatus } from '../types';
+import type { Insight } from '../types';
 
 const NAV_ITEMS = [
-  { to: '/overview', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/', label: 'AI Chat', icon: MessageSquareText },
-  { to: '/customers', label: 'Customers', icon: Building2 },
-  { to: '/memory', label: 'Memory Center', icon: BrainCircuit },
-  { to: '/interactions', label: 'Conversation History', icon: History },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/app/overview', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/app/chat', label: 'AI Chat', icon: MessageSquareText },
+  { to: '/app/customers', label: 'Customers', icon: Building2 },
+  { to: '/app/interactions', label: 'Conversation History', icon: History },
+  { to: '/app/commitments', label: 'Commitments', icon: Check },
+  { to: '/app/briefings', label: 'Meeting Briefings', icon: ClipboardList },
+  { to: '/app/insights', label: 'Customer Insights', icon: BrainCircuit },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
-  '/': 'AI Support Chat',
-  '/overview': 'Dashboard',
-  '/customers': 'Customers',
-  '/interactions': 'Conversation History',
-  '/commitments': 'Commitments',
-  '/briefings': 'Meeting Briefings',
-  '/insights': 'AI Insights',
-  '/memory': 'Memory Center',
-  '/settings': 'Settings',
+  '/app/chat': 'AI Support Chat',
+  '/app/overview': 'Dashboard',
+  '/app/customers': 'Customers',
+  '/app/interactions': 'Conversation History',
+  '/app/commitments': 'Commitments',
+  '/app/briefings': 'Meeting Briefings',
+  '/app/insights': 'Customer Insights',
+  '/app/memory': 'Memory Center',
+  '/app/settings': 'Administration',
 };
 
-export function Layout({ children }: { children: React.ReactNode }) {
+export function Layout({ children, role }: { children: React.ReactNode; role: 'admin' | 'member' }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [alerts, setAlerts] = useState<Insight[]>([]);
-  const [status, setStatus] = useState<SystemStatus | null>(null);
-  const [user, setUser] = useState<{ name: string; email: string; role: string; avatar_initials: string }>({
-    name: 'Alex Rivera',
-    email: 'alex.rivera@promise-intel.io',
-    role: 'VP of Strategic Accounts',
-    avatar_initials: 'AR',
-  });
+  const user = { name: role === 'admin' ? 'Workspace administrator' : 'Workspace member', email: '', role, avatar_initials: role === 'admin' ? 'AD' : 'WM' };
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -61,24 +58,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
       .get<{ insights: Insight[] }>('/insights?severity=high')
       .then((res) => setAlerts(res.insights.slice(0, 6)))
       .catch(() => {});
-    api
-      .get<{ hindsight: SystemStatus['hindsight']; llm: SystemStatus['llm']; user?: typeof user }>('/settings')
-      .then((res) => {
-        setStatus({ hindsight: res.hindsight, llm: res.llm });
-        if (res.user) setUser(res.user);
-      })
-      .catch(() => {});
   }, []);
 
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchQuery.trim();
     if (!q) return;
-    navigate(`/customers?search=${encodeURIComponent(q)}`);
+    navigate(`/app/customers?search=${encodeURIComponent(q)}`);
   };
 
   const currentSectionTitle =
-    location.pathname.startsWith('/customers/')
+    location.pathname.startsWith('/app/customers/')
       ? 'Customer Profile'
       : ROUTE_TITLES[location.pathname] || 'PROMISE';
 
@@ -101,7 +91,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="h-17 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/app/overview')}
             className="flex items-center gap-2.5 overflow-hidden text-left"
           >
             <div className="w-8 h-8 rounded-xl bg-[#5D4BFF] flex items-center justify-center text-white shrink-0 shadow-sm">
@@ -126,11 +116,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Navigation Groups */}
         <nav className="flex-1 px-3 py-5 overflow-y-auto">
           <div className="space-y-1">
-            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+            {[...NAV_ITEMS, ...(role === 'admin' ? [
+              { to: '/app/memory', label: 'Memory Center', icon: BrainCircuit },
+              { to: '/app/settings', label: 'Administration', icon: Settings },
+            ] : [])].map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
-                end={to === '/'}
+                end
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
                   `group relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[12px] font-medium transition-all ${
@@ -152,17 +145,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="px-4 pb-4 mt-auto">
-          {status && (
-            <button type="button" onClick={() => navigate('/memory')} className="w-full text-left p-3 mb-3 rounded-xl bg-white/6 border border-white/10 hover:bg-white/10 transition-colors">
-              <div className="flex items-center justify-between text-[10px]">
-                <span className="font-medium text-slate-300">Memory status</span>
-                <span className={`flex items-center gap-1 ${status.hindsight.connected ? 'text-emerald-300' : 'text-amber-300'}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${status.hindsight.connected ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-                  {status.hindsight.connected ? 'Connected' : 'Demo mode'}
-                </span>
-              </div>
-            </button>
-          )}
           <div className="flex items-center gap-2.5 border-t border-white/10 pt-3">
             <div className="w-8 h-8 rounded-full bg-[#5748DF] text-white font-semibold text-[10px] flex items-center justify-center shrink-0">
               {user.avatar_initials}
@@ -235,7 +217,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       type="button"
                       onClick={() => {
                         setNotifOpen(false);
-                        navigate('/insights');
+                        navigate('/app/insights');
                       }}
                       className="text-[11px] text-indigo-600 hover:text-indigo-700 font-medium"
                     >
@@ -252,8 +234,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                           type="button"
                           onClick={() => {
                             setNotifOpen(false);
-                            if (a.customer_id) navigate(`/customers/${a.customer_id}`);
-                            else navigate('/insights');
+                            if (a.customer_id) navigate(`/app/customers/${a.customer_id}`);
+                            else navigate('/app/insights');
                           }}
                           className="w-full text-left p-2 rounded-lg hover:bg-slate-50 transition-colors flex items-start gap-2"
                         >
@@ -299,21 +281,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => {
                       setProfileOpen(false);
-                      navigate('/settings');
+                      navigate(role === 'admin' ? '/app/settings' : '/app/overview');
                     }}
                     className="w-full text-left px-2.5 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-lg mt-1"
                   >
-                    Workspace & API Settings
+                    {role === 'admin' ? 'Administration' : 'Workspace account'}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setProfileOpen(false);
-                      navigate('/memory');
+                      navigate('/app/memory');
                     }}
                     className="w-full text-left px-2.5 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-lg"
                   >
-                    Hindsight Memory Center
+                    Memory Center
                   </button>
                 </div>
               )}
@@ -322,7 +304,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Main Viewport */}
-        <main className={`flex-1 min-w-0 w-full mx-auto ${location.pathname === '/' ? 'flex flex-col max-w-none p-0 overflow-hidden' : 'max-w-340 px-4 py-6 lg:px-8 lg:py-7'}`}>
+        <main className="flex-1 min-w-0 w-full mx-auto max-w-340 px-4 py-6 lg:px-8 lg:py-7">
           {children}
         </main>
       </div>

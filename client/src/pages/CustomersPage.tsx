@@ -149,7 +149,7 @@ export function CustomersPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">Customers</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Each account maintains an isolated Hindsight memory bank, relationship timeline, and promise ledger.
+            Keep each account's relationship history, key details, and follow-up commitments together.
           </p>
         </div>
         <button
@@ -253,7 +253,7 @@ export function CustomersPage() {
                 {customers.map((c) => (
                   <tr
                     key={c.id}
-                    onClick={() => navigate(`/customers/${c.id}`)}
+                    onClick={() => navigate(`/app/customers/${c.id}`)}
                     className="group hover:bg-slate-50/80 cursor-pointer transition-colors"
                   >
                     <td className="py-3.5 px-4">
@@ -296,7 +296,7 @@ export function CustomersPage() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            navigate(`/customers/${c.id}`);
+                            navigate(`/app/customers/${c.id}`);
                           }}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
                           title="Open Profile"
@@ -337,7 +337,7 @@ export function CustomersPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? `Edit ${editing.company_name}` : 'Add New Customer'}
-        subtitle="Each customer receives an isolated Hindsight memory bank."
+        subtitle="Keep account history and follow-up commitments in one place."
         maxWidth="max-w-xl"
       >
         <form onSubmit={handleSave} className="space-y-4">

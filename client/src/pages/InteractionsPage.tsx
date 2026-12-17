@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import type { Customer, Interaction } from '../types';
-import { Badge, statusVariant } from '../components/ui/Badge';
+import { Badge } from '../components/ui/Badge';
 import { CompanyAvatar } from '../components/ui/CompanyAvatar';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -54,10 +54,7 @@ export function InteractionsPage() {
   const [processingBanner, setProcessingBanner] = useState<{
     subject: string;
     aiStatus: string;
-    aiError?: string | null;
     hindsightStatus: string;
-    hindsightMode: string;
-    hindsightError?: string | null;
     commitmentsCount: number;
   } | null>(null);
 
@@ -113,8 +110,8 @@ export function InteractionsPage() {
       const res = await api.post<{
         interaction: Interaction;
         processing: {
-          ai: { status: string; error: string | null; extracted: { commitments: unknown[] } };
-          hindsight: { status: string; mode: string; error?: string };
+          ai: { status: string; extracted: { commitments: unknown[] } };
+          hindsight: { status: string };
         };
       }>('/interactions', {
         ...form,
@@ -125,10 +122,7 @@ export function InteractionsPage() {
       setProcessingBanner({
         subject: res.interaction.subject,
         aiStatus: res.processing.ai.status,
-        aiError: res.processing.ai.error,
         hindsightStatus: res.processing.hindsight.status,
-        hindsightMode: res.processing.hindsight.mode,
-        hindsightError: res.processing.hindsight.error,
         commitmentsCount: res.processing.ai.extracted.commitments.length,
       });
 
@@ -196,18 +190,13 @@ export function InteractionsPage() {
                 Interaction Saved: "{processingBanner.subject}"
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <Badge dot variant={statusVariant(processingBanner.aiStatus)}>
-                  AI Extraction: {processingBanner.aiStatus}
-                </Badge>
-                <Badge dot variant={statusVariant(processingBanner.hindsightStatus)}>
-                  Hindsight ({processingBanner.hindsightMode}): {processingBanner.hindsightStatus}
+                <Badge dot variant={processingBanner.aiStatus === 'failed' ? 'amber' : 'emerald'}>
+                  {processingBanner.aiStatus === 'failed' ? 'Summary needs review' : 'Context captured'}
                 </Badge>
                 <Badge variant="indigo">{processingBanner.commitmentsCount} commitment(s) captured</Badge>
               </div>
-              {(processingBanner.aiError || processingBanner.hindsightError) && (
-                <p className="text-xs text-rose-600">
-                  {processingBanner.aiError || processingBanner.hindsightError}
-                </p>
+              {(processingBanner.aiStatus === 'failed' || processingBanner.hindsightStatus === 'failed') && (
+                <p className="text-xs text-amber-700">Your interaction was saved. Some relationship context may need another review.</p>
               )}
             </div>
           </div>
@@ -276,7 +265,7 @@ export function InteractionsPage() {
         <EmptyState
           icon={MessageSquareText}
           title="No interactions found"
-          description="Record a customer meeting, call, email, or negotiation to build persistent Hindsight memory."
+          description="Record a customer meeting, call, email, or negotiation to keep important relationship context together."
         />
       ) : (
         <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-px before:bg-slate-200">
@@ -288,7 +277,7 @@ export function InteractionsPage() {
                   <CompanyAvatar name={it.company_name || 'Account'} size="sm" />
                   <button
                     type="button"
-                    onClick={() => navigate(`/customers/${it.customer_id}`)}
+                    onClick={() => navigate(`/app/customers/${it.customer_id}`)}
                     className="text-xs font-semibold text-indigo-600 hover:underline"
                   >
                     {it.company_name}
@@ -307,11 +296,8 @@ export function InteractionsPage() {
                   <TypeIcon type={it.interaction_type} />
                   {it.interaction_type.replace('_', ' ')}
                 </Badge>
-                <Badge dot variant={statusVariant(it.ai_status)}>
-                  AI: {it.ai_status}
-                </Badge>
-                <Badge dot variant={statusVariant(it.hindsight_status)}>
-                  Hindsight: {it.hindsight_status}
+                <Badge dot variant={it.ai_status === 'failed' ? 'amber' : 'emerald'}>
+                  {it.ai_status === 'failed' ? 'Summary needs review' : 'Context captured'}
                 </Badge>
                 {it.participants && (
                   <span className="text-[11px] text-slate-500 ml-1">Participants: {it.participants}</span>
@@ -329,7 +315,7 @@ export function InteractionsPage() {
 
               {(it.ai_status === 'failed' || it.hindsight_status === 'failed') && (
                 <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-xs text-rose-600">{it.hindsight_error || it.ai_error}</span>
+                  <span className="text-xs text-amber-700">Some context could not be refreshed.</span>
                   <button
                     type="button"
                     onClick={() => handleRetry(it.id)}
@@ -341,7 +327,7 @@ export function InteractionsPage() {
                     ) : (
                       <RefreshCw className="w-3 h-3" />
                     )}
-                    Retry Processing
+                    Try again
                   </button>
                 </div>
               )}
@@ -355,7 +341,7 @@ export function InteractionsPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title="Record Customer Interaction"
-        subtitle="Saved to SQLite, analyzed by LLM, and retained in Hindsight memory."
+        subtitle="Capture customer conversations, decisions, and follow-up details in one place."
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">

@@ -66,6 +66,31 @@ describe('PROMISE API & Business Logic', () => {
     }
   });
 
+  it('restricts technical settings and memory APIs to administrators', async () => {
+    const previousAuthEnabled = process.env.AUTH_ENABLED;
+    try {
+      process.env.AUTH_ENABLED = 'true';
+      app = createApp(db);
+      expect((await request(app).get('/api/settings').set(memberAuth)).status).toBe(403);
+      expect((await request(app).get('/api/memory/status').set(memberAuth)).status).toBe(403);
+      expect((await request(app).get('/api/memory/logs').set(memberAuth)).status).toBe(403);
+      expect((await request(app).post('/api/memory/reflect').set(memberAuth).send({ customer_id: 1, query: 'test' })).status).toBe(403);
+      expect((await request(app).get('/api/settings').set(adminAuth)).status).toBe(200);
+    } finally {
+      if (previousAuthEnabled === undefined) delete process.env.AUTH_ENABLED;
+      else process.env.AUTH_ENABLED = previousAuthEnabled;
+    }
+  });
+
+  it('reports password recovery unavailable until email delivery is configured', async () => {
+    delete process.env.RESEND_API_KEY;
+    delete process.env.SUPPORTMIND_FROM_EMAIL;
+    delete process.env.SUPPORTMIND_PUBLIC_URL;
+    const result = await request(app).post('/api/auth/password-recovery/request').send({ email: 'person@example.com' });
+    expect(result.status).toBe(503);
+    expect(result.body.error).toContain('not configured');
+  });
+
   it('allows development frontend origins and configured origins, and rejects other origins', async () => {
     const originalNodeEnv = process.env.NODE_ENV;
     const originalCorsOrigins = process.env.CORS_ORIGINS;
@@ -120,7 +145,8 @@ describe('PROMISE API & Business Logic', () => {
       });
 
       expect(res.status).toBe(503);
-      expect(res.body.error).toContain('Customer memory retrieval failed');
+      expect(res.body.error).toContain('Please try again later');
+      expect(res.body.error).not.toContain('hindsight.test.invalid');
       expect(res.body.memory).toMatchObject({
         mode: 'cloud',
         retrieval: { success: false, isDemo: false, count: 0 },
@@ -146,8 +172,7 @@ describe('PROMISE API & Business Logic', () => {
     expect(res.body.metrics.totalCustomers).toBe(5);
     expect(res.body.metrics.interactionsRecorded).toBeGreaterThanOrEqual(8);
     expect(res.body.metrics.overdueCommitments).toBeGreaterThanOrEqual(1);
-    expect(res.body.systemStatus.hindsight.mode).toBe('demo');
-    expect(res.body.systemStatus.llm.provider).toBe('demo');
+    expect(res.body).not.toHaveProperty('systemStatus');
   });
 
   it('supports Customer CRUD and search/filter', async () => {
@@ -166,12 +191,8 @@ describe('PROMISE API & Business Logic', () => {
     });
     expect(created.status).toBe(201);
     const id = created.body.customer.id;
-    expect(created.body.customer.hindsight_bank_id).toContain('promise-customer-orbit-robotics');
-    expect(created.body.hindsightProvisioning).toMatchObject({
-      mode: 'demo',
-      status: 'demo',
-      success: false,
-    });
+    expect(created.body.customer).not.toHaveProperty('hindsight_bank_id');
+    expect(created.body).not.toHaveProperty('hindsightProvisioning');
 
     const updated = await request(app).put(`/api/customers/${id}`).set(memberAuth).send({ health_score: 91 });
     expect(updated.status).toBe(200);
@@ -249,13 +270,22 @@ describe('PROMISE API & Business Logic', () => {
     expect(ask.body.answer).not.toContain('NovaTech');
   });
 
-  it('resets demo dataset cleanly', async () => {
+  it('refuses demo reset while real customer data exists', async () => {
     await request(app).post('/api/customers').set(adminAuth).send({
       company_name: 'Temporary Corp',
       industry: 'Tech',
       contact_person: 'Test User',
       email: 'test@temp.io',
     });
+    const reset = await request(app).post('/api/settings/reset-demo').set(adminAuth).send({});
+    expect(reset.status).toBe(409);
+    expect(reset.body.error).toContain('real customer records');
+
+    const list = await request(app).get('/api/customers').set(memberAuth);
+    expect(list.body.customers.length).toBe(6);
+  });
+
+  it('resets a demo-only dataset cleanly', async () => {
     const reset = await request(app).post('/api/settings/reset-demo').set(adminAuth).send({});
     expect(reset.status).toBe(200);
     expect(reset.body.seeded).toBe(true);

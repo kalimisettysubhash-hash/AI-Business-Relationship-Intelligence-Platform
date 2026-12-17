@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Settings as SettingsIcon, RotateCcw, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Settings as SettingsIcon, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { api } from '../api/client';
 import type { SystemStatus } from '../types';
 import { Badge } from '../components/ui/Badge';
@@ -7,7 +7,6 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 export function SettingsPage() {
   const [status, setStatus] = useState<SystemStatus | null>(null);
-  const [deploymentType, setDeploymentType] = useState('');
   const [model, setModel] = useState('openai/gpt-oss-120b');
   const [hindsightMode, setHindsightMode] = useState<'cloud' | 'local' | 'demo'>('demo');
   const [hindsightUrl, setHindsightUrl] = useState('https://api.hindsight.vectorize.io');
@@ -26,13 +25,11 @@ export function SettingsPage() {
         hindsight: SystemStatus['hindsight'];
         llm: SystemStatus['llm'];
         user?: { name: string; role: string };
-        deploymentType: string;
       }>('/settings');
       setStatus({ hindsight: res.hindsight, llm: res.llm });
       setModel(res.llm.model);
       setHindsightMode(res.hindsight.mode);
       setHindsightUrl(res.hindsight.apiUrl);
-      setDeploymentType(res.deploymentType);
       if (res.user) {
         setUserName(res.user.name);
         setUserRole(res.user.role);
@@ -84,22 +81,10 @@ export function SettingsPage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Settings</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Administrator settings</h1>
         <p className="text-xs text-slate-500 mt-0.5">
           Configure Groq LLM model preferences, Hindsight connection mode, and workspace profile.
         </p>
-      </div>
-
-      <div className="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-4 flex items-start gap-3">
-        <ShieldAlert className="w-4.5 h-4.5 text-amber-700 shrink-0 mt-0.5" />
-        <div className="text-xs text-amber-900 space-y-1">
-          <div className="font-semibold">{deploymentType || 'Local / Demo Prototype'}</div>
-          <p className="leading-relaxed">
-            API keys (<code className="bg-amber-100 px-1 rounded">GROQ_API_KEY</code> and{' '}
-            <code className="bg-amber-100 px-1 rounded">HINDSIGHT_API_KEY</code>) are managed strictly on the server via{' '}
-            <code className="bg-amber-100 px-1 rounded">.env</code> and are never exposed to the browser.
-          </p>
-        </div>
       </div>
 
       {savedMsg && (

@@ -17,6 +17,7 @@ const UpdateSettingsSchema = z.object({
 
 export function createSettingsRouter(db: Database.Database): Router {
   const router = Router();
+  router.use(requireAdmin);
 
   router.get('/', async (_req, res) => {
     try {
@@ -28,10 +29,9 @@ export function createSettingsRouter(db: Database.Database): Router {
         hindsight,
         llm,
         user,
-        deploymentType: 'Local / Demo Prototype (Single-User Workspace)',
       });
-    } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load settings' });
+    } catch {
+      res.status(500).json({ error: 'Failed to load settings' });
     }
   });
 
@@ -82,17 +82,22 @@ export function createSettingsRouter(db: Database.Database): Router {
       const user = db.prepare('SELECT id, name, email, role, avatar_initials FROM users LIMIT 1').get();
 
       res.json({ hindsight, llm, user, saved: true });
-    } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save settings' });
+    } catch {
+      res.status(500).json({ error: 'Failed to save settings' });
     }
   });
 
   router.post('/reset-demo', requireAdmin, (_req, res) => {
     try {
+      const realCustomers = db.prepare('SELECT COUNT(*) AS count FROM customers WHERE is_demo = 0').get() as { count: number };
+      if (realCustomers.count > 0) {
+        res.status(409).json({ error: 'Demo reset is unavailable while real customer records exist.' });
+        return;
+      }
       const result = seedDatabase(db, true);
       res.json(result);
-    } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to reset demo data' });
+    } catch {
+      res.status(500).json({ error: 'Failed to reset demo data' });
     }
   });
 

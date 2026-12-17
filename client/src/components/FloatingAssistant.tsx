@@ -25,7 +25,7 @@ const SAMPLE_QUESTIONS = [
 const INITIAL_MESSAGE: Message = {
   id: 'welcome',
   role: 'assistant',
-  text: 'Ask anything about customer history, requirements, objections, or open promises. Every answer is grounded in SQLite records and Hindsight memory.',
+  text: 'Ask about customer history, requirements, objections, or open promises. Answers draw on information recorded in this workspace.',
 };
 
 export function FloatingAssistant() {
@@ -113,8 +113,8 @@ export function FloatingAssistant() {
                 <BrainCircuit className="w-4 h-4 text-indigo-300" />
               </div>
               <div>
-                <div className="text-xs font-semibold">PROMISE Intelligence</div>
-                <div className="text-[10px] text-slate-400">Hindsight Memory + CRM Grounding</div>
+                <div className="text-xs font-semibold">SupportMind Assistant</div>
+                <div className="text-[10px] text-slate-400">Customer relationship support</div>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -172,11 +172,6 @@ export function FloatingAssistant() {
                 {m.role === 'assistant' && (m.sources?.length || m.scopedCustomer || m.error) && (
                   <div className="flex flex-wrap items-center gap-1 mt-1.5">
                     {m.scopedCustomer && <Badge variant="indigo">Scoped: {m.scopedCustomer}</Badge>}
-                    {m.memoryMode && (
-                      <Badge dot variant={m.memoryMode === 'demo' ? 'amber' : 'emerald'}>
-                        {m.memoryMode === 'demo' ? 'Demo Memory' : `Hindsight ${m.memoryMode}`}
-                      </Badge>
-                    )}
                     {m.sources?.map((s, idx) => (
                       <Badge key={idx} variant="neutral">
                         <Database className="w-2.5 h-2.5" /> {s.label}
@@ -194,7 +189,7 @@ export function FloatingAssistant() {
             {loading && (
               <div className="flex items-center gap-2 text-xs text-slate-500">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
-                <span>Recalling Hindsight memories...</span>
+                <span>Reviewing account history…</span>
               </div>
             )}
           </div>
