@@ -1,7 +1,55 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BarChart3, BrainCircuit, Check, ChevronRight, Eye, EyeOff, Menu, MessageSquareText, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { api } from '../api/client';
+
+interface GoogleCredentialResponse {
+  credential?: string;
+}
+
+interface GoogleIdentityServices {
+  accounts: {
+    id: {
+      initialize: (options: { client_id: string; callback: (response: GoogleCredentialResponse) => void }) => void;
+      renderButton: (
+        element: HTMLElement,
+        options: { theme: 'outline'; size: 'large'; text: 'continue_with'; shape: 'rectangular'; width: number },
+      ) => void;
+    };
+  };
+}
+
+declare global {
+  interface Window {
+    google?: GoogleIdentityServices;
+  }
+}
+
+function loadGoogleIdentityServices(): Promise<void> {
+  if (window.google?.accounts.id) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    let script = document.getElementById('google-identity-services') as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = 'google-identity-services';
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+    }
+
+    script.addEventListener('load', () => {
+      if (window.google?.accounts.id) resolve();
+      else reject(new Error('Google Identity Services did not initialize.'));
+    }, { once: true });
+    script.addEventListener('error', () => {
+      script?.remove();
+      reject(new Error('Google Identity Services could not be loaded.'));
+    }, { once: true });
+
+    if (!script.isConnected) document.head.appendChild(script);
+  });
+}
 
 const Icon = ({ children }: { children: React.ReactNode }) => <span className="landing-icon">{children}</span>;
 
@@ -38,8 +86,81 @@ function AuthFrame({ children, title, subtitle }: { children: React.ReactNode; t
 
 export function SignInPage() {
   const [username, setUsername] = useState(''); const [password, setPassword] = useState(''); const [show, setShow] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const navigate = useNavigate(); const location = useLocation();
+  const [googleClientId, setGoogleClientId] = useState('');
+  const [googleLoading, setGoogleLoading] = useState(true);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState('');
+  const [googleSuccess, setGoogleSuccess] = useState('');
+  const googleButtonRef = useRef<HTMLDivElement>(null);
+  const googleBusyRef = useRef(false);
+  const googleRedirectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const config = await api.get<{ clientId: string }>('/auth/google/config');
+        if (!config.clientId) throw new Error('Google Sign-In is not configured.');
+        await loadGoogleIdentityServices();
+        if (!cancelled) setGoogleClientId(config.clientId);
+      } catch {
+        if (!cancelled) setGoogleError('Google sign-in is unavailable. You can still sign in with your workspace username and password.');
+      } finally {
+        if (!cancelled) setGoogleLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    const googleId = window.google?.accounts.id;
+    const button = googleButtonRef.current;
+    if (!googleClientId || !googleId || !button) return;
+
+    button.replaceChildren();
+    googleId.initialize({
+      client_id: googleClientId,
+      callback: (response) => {
+        if (googleBusyRef.current) return;
+        if (!response.credential) {
+          setGoogleError('Google did not return an ID token. Please try again.');
+          return;
+        }
+
+        googleBusyRef.current = true;
+        setGoogleBusy(true);
+        setGoogleError('');
+        setGoogleSuccess('');
+        void (async () => {
+          try {
+            await api.post<{ authenticated: boolean; role: 'admin' | 'member' }>('/auth/google', {
+              credential: response.credential,
+            });
+            const session = await api.session<{ authenticated: boolean; role: 'admin' | 'member' }>();
+            if (!session.authenticated) throw new Error('Your session could not be refreshed. Please try signing in again.');
+            setGoogleSuccess('Signed in successfully. Opening your workspace…');
+            const next = new URLSearchParams(location.search).get('next');
+            googleRedirectTimerRef.current = window.setTimeout(
+              () => navigate(next?.startsWith('/app/') ? next : '/app/overview', { replace: true }),
+              350,
+            );
+          } catch (err) {
+            setGoogleError(err instanceof Error ? err.message : 'Google sign-in failed. Please try again.');
+          } finally {
+            googleBusyRef.current = false;
+            setGoogleBusy(false);
+          }
+        })();
+      },
+    });
+    googleId.renderButton(button, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', width: 320 });
+    return () => {
+      if (googleRedirectTimerRef.current !== null) window.clearTimeout(googleRedirectTimerRef.current);
+    };
+  }, [googleClientId, location.search, navigate]);
+
   const submit = async (event: FormEvent) => { event.preventDefault(); setError(''); setBusy(true); try { await api.login(username.trim(), password); const next = new URLSearchParams(location.search).get('next'); navigate(next?.startsWith('/app/') ? next : '/app/overview', { replace: true }); } catch { setError('We could not sign you in. Check your username and password, then try again.'); } finally { setBusy(false); } };
-  return <AuthFrame title="Welcome back" subtitle="Sign in to continue to your customer workspace."><form onSubmit={submit} className="auth-form"><label>Username<input autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Your workspace username"/></label><label>Password<span className="password-wrap"><input autoComplete="current-password" required type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password"/><button type="button" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label><div className="auth-row"><Link to="/forgot-password">Forgot password?</Link></div>{error && <p role="alert" className="auth-error">{error}</p>}<button className="button auth-submit" type="submit" disabled={busy}>{busy ? <><span className="spinner"/>Signing in…</> : <>Sign in <ArrowRight size={16}/></>}</button><div className="auth-divider"><span>OR</span></div><button className="google-button" type="button" disabled title="Google sign-in is not configured"> <span className="google-g">G</span>Continue with Google</button><p className="oauth-note">Google sign-in is unavailable until an OAuth provider and callback flow are configured for this deployment.</p></form></AuthFrame>;
+  return <AuthFrame title="Welcome back" subtitle="Sign in to continue to your customer workspace."><form onSubmit={submit} className="auth-form"><label>Username<input autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Your workspace username"/></label><label>Password<span className="password-wrap"><input autoComplete="current-password" required type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password"/><button type="button" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label><div className="auth-row"><Link to="/forgot-password">Forgot password?</Link></div>{error && <p role="alert" className="auth-error">{error}</p>}<button className="button auth-submit" type="submit" disabled={busy}>{busy ? <><span className="spinner"/>Signing in…</> : <>Sign in <ArrowRight size={16}/></>}</button><div className="auth-divider"><span>OR</span></div><div ref={googleButtonRef} aria-busy={googleLoading || googleBusy}/>{googleLoading && <p role="status" className="oauth-note">Loading Google sign-in…</p>}{googleBusy && <p role="status" className="auth-success">Completing Google sign-in…</p>}{googleError && <p role="alert" className="auth-error">{googleError}</p>}{googleSuccess && <p role="status" className="auth-success">{googleSuccess}</p>}<p className="oauth-note">Only administrator-provisioned Google accounts can access this workspace.</p></form></AuthFrame>;
 }
 
 export function ForgotPasswordPage() {

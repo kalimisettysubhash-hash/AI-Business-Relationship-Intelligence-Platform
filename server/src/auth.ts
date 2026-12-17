@@ -115,6 +115,15 @@ export function validateCredentials(db: Database.Database, username: string, pas
   return null;
 }
 
+export function principalForGoogleEmail(email: string): Principal | null {
+  const normalizedEmail = email.trim().toLowerCase();
+  for (const principal of ['admin', 'member'] as const) {
+    const configuredEmail = configuredAccount(principal).email;
+    if (configuredEmail && configuredEmail === normalizedEmail) return principal;
+  }
+  return null;
+}
+
 export function passwordRecoveryConfigured(): boolean {
   return Boolean(
     process.env.RESEND_API_KEY?.trim() &&

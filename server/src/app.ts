@@ -3,6 +3,7 @@ import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { OAuth2Client } from 'google-auth-library';
 import { fileURLToPath } from 'url';
 import type Database from 'better-sqlite3';
 import { createDashboardRouter } from './routes/dashboard.js';
@@ -22,10 +23,16 @@ import {
   resetPassword,
   requireAuth,
   requireAdmin,
+  principalForGoogleEmail,
   validateCredentials,
 } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const googleOAuthClient = new OAuth2Client();
+
+function setSessionCookie(res: express.Response, sessionId: string): void {
+  res.setHeader('Set-Cookie', `promise_session=${sessionId}; HttpOnly; Path=/; SameSite=Strict${process.env.NODE_ENV === 'production' ? '; Secure' : ''}; Max-Age=${8 * 60 * 60}`);
+}
 
 export function createApp(db: Database.Database): express.Express {
   const app = express();
@@ -121,7 +128,63 @@ export function createApp(db: Database.Database): express.Express {
       return;
     }
     const sessionId = createSession(principal);
-    res.setHeader('Set-Cookie', `promise_session=${sessionId}; HttpOnly; Path=/; SameSite=Strict${process.env.NODE_ENV === 'production' ? '; Secure' : ''}; Max-Age=${8 * 60 * 60}`);
+    setSessionCookie(res, sessionId);
+    res.json({ authenticated: true, role: principal });
+  });
+  app.get('/api/auth/google/config', (_req, res) => {
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!clientId) {
+      res.status(503).json({ error: 'Google Sign-In is not configured for this workspace.' });
+      return;
+    }
+    res.json({ clientId });
+  });
+  app.post('/api/auth/google', async (req, res) => {
+    const credential = typeof req.body?.credential === 'string' ? req.body.credential.trim() : '';
+    if (!credential || credential.length > 16_384) {
+      res.status(400).json({ error: 'A valid Google ID token is required.' });
+      return;
+    }
+
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!clientId) {
+      res.status(503).json({ error: 'Google Sign-In is not configured for this workspace.' });
+      return;
+    }
+
+    let ticket;
+    try {
+      ticket = await googleOAuthClient.verifyIdToken({ idToken: credential, audience: clientId });
+    } catch (error) {
+      const errorName = error instanceof Error ? error.name : 'UnknownError';
+      console.warn(`[PROMISE] Google ID token verification failed (${errorName})`);
+      res.status(401).json({ error: 'The Google ID token is invalid or expired.' });
+      return;
+    }
+
+    const payload = ticket.getPayload();
+    const audiences = Array.isArray(payload?.aud) ? payload.aud : [payload?.aud];
+    if (
+      !payload ||
+      (payload.iss !== 'accounts.google.com' && payload.iss !== 'https://accounts.google.com') ||
+      !audiences.includes(clientId) ||
+      typeof payload.exp !== 'number' ||
+      payload.exp * 1000 <= Date.now() ||
+      payload.email_verified !== true ||
+      typeof payload.email !== 'string'
+    ) {
+      res.status(401).json({ error: 'The Google ID token does not contain a valid verified identity.' });
+      return;
+    }
+
+    const principal = principalForGoogleEmail(payload.email);
+    if (!principal) {
+      res.status(403).json({ error: 'This Google account is not authorized for this workspace.' });
+      return;
+    }
+
+    const sessionId = createSession(principal);
+    setSessionCookie(res, sessionId);
     res.json({ authenticated: true, role: principal });
   });
   app.post('/api/auth/password-recovery/request', async (req, res) => {
