@@ -127,7 +127,7 @@ export function CustomerDetailPage() {
               <Badge dot variant={statusVariant(customer.relationship_status)}>
                 {customer.relationship_status.replace('_', ' ')}
               </Badge>
-              {customer.is_demo === 1 && <Badge variant="neutral">Demo Account</Badge>}
+              {customer.is_demo === 1 && <Badge variant="neutral">Sample Customer</Badge>}
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               {customer.industry} · {customer.company_size}

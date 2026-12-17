@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { getHindsightConnectionStatus } from '../services/hindsightService.js';
 import { getEffectiveLlmConfig } from '../services/llmService.js';
 import { seedDatabase } from '../db/seed.js';
+import { requireAdmin } from '../auth.js';
+import { validateApprovedHttpUrl } from '../services/urlSafety.js';
 
 const UpdateSettingsSchema = z.object({
   groq_model: z.string().trim().min(1).optional(),
@@ -33,7 +35,7 @@ export function createSettingsRouter(db: Database.Database): Router {
     }
   });
 
-  router.put('/', async (req, res) => {
+  router.put('/', requireAdmin, async (req, res) => {
     try {
       const parsed = UpdateSettingsSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -41,6 +43,13 @@ export function createSettingsRouter(db: Database.Database): Router {
         return;
       }
       const d = parsed.data;
+      if (d.hindsight_api_url) {
+        const urlCheck = validateApprovedHttpUrl(d.hindsight_api_url);
+        if (!urlCheck.ok) {
+          res.status(400).json({ error: urlCheck.error });
+          return;
+        }
+      }
       const upsert = db.prepare(`
         INSERT INTO app_settings (key, value, updated_at)
         VALUES (?, ?, datetime('now'))
@@ -78,7 +87,7 @@ export function createSettingsRouter(db: Database.Database): Router {
     }
   });
 
-  router.post('/reset-demo', (_req, res) => {
+  router.post('/reset-demo', requireAdmin, (_req, res) => {
     try {
       const result = seedDatabase(db, true);
       res.json(result);

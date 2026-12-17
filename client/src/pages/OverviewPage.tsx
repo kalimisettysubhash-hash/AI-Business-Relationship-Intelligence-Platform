@@ -9,6 +9,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   BrainCircuit,
+  Users,
+  TrendingUp,
+  Clock,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -24,6 +28,7 @@ import { api } from '../api/client';
 import type { Commitment, Insight, Interaction, SystemStatus } from '../types';
 import { Badge, statusVariant } from '../components/ui/Badge';
 import { CompanyAvatar } from '../components/ui/CompanyAvatar';
+import { useToast } from '../components/ui/Toast';
 
 interface DashboardData {
   metrics: {
@@ -52,13 +57,21 @@ export function OverviewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [displayName, setDisplayName] = useState('Alex Rivera');
   const navigate = useNavigate();
+  const { notify } = useToast();
 
   const loadDashboard = async () => {
     try {
       setError('');
-      const res = await api.get<DashboardData>('/dashboard');
+      const [res, settings] = await Promise.all([
+        api.get<DashboardData>('/dashboard'),
+        api
+          .get<{ user?: { name: string } }>('/settings')
+          .catch(() => ({ user: undefined })),
+      ]);
       setData(res);
+      if (settings.user?.name) setDisplayName(settings.user.name);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load command center');
     } finally {
@@ -74,9 +87,12 @@ export function OverviewPage() {
     setUpdatingId(cm.id);
     try {
       await api.put(`/commitments/${cm.id}`, { status: 'completed' });
+      notify(`Marked "${cm.title}" as completed`);
       await loadDashboard();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update commitment');
+      const msg = err instanceof Error ? err.message : 'Failed to update commitment';
+      setError(msg);
+      notify(msg, 'error');
     } finally {
       setUpdatingId(null);
     }
@@ -106,6 +122,9 @@ export function OverviewPage() {
 
   const { metrics, insights, pendingCommitments, recentInteractions, customerHealthChart, systemStatus } = data;
   const topAlert = insights.find((i) => i.severity === 'high');
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const firstName = displayName.trim().split(/\s+/)[0] || 'there';
 
   const dailyBriefSummary = [
     `Tracking ${metrics.totalCustomers} customer relationships (${metrics.activeRelationships} active/expanding) across ${metrics.interactionsRecorded} recorded interactions.`,
@@ -118,12 +137,12 @@ export function OverviewPage() {
     .join(' ');
 
   const kpis = [
-    { label: 'Total Accounts', value: metrics.totalCustomers, tone: 'text-slate-900', onClick: () => navigate('/customers') },
-    { label: 'Active & Expanding', value: metrics.activeRelationships, tone: 'text-emerald-700', onClick: () => navigate('/customers') },
-    { label: 'Interactions Logged', value: metrics.interactionsRecorded, tone: 'text-indigo-700', onClick: () => navigate('/interactions') },
-    { label: 'Pending Promises', value: metrics.pendingCommitments, tone: 'text-amber-700', onClick: () => navigate('/commitments') },
-    { label: 'Overdue Promises', value: metrics.overdueCommitments, tone: 'text-rose-700', onClick: () => navigate('/commitments') },
-    { label: 'High-Risk Accounts', value: metrics.highRiskRelationships, tone: 'text-rose-700', onClick: () => navigate('/insights') },
+    { label: 'Total Accounts', value: metrics.totalCustomers, tone: 'text-[#111827]', icon: Users, iconBg: 'bg-slate-100 text-slate-600', onClick: () => navigate('/customers') },
+    { label: 'Active & Expanding', value: metrics.activeRelationships, tone: 'text-[#10B981]', icon: TrendingUp, iconBg: 'bg-emerald-50 text-[#10B981]', onClick: () => navigate('/customers') },
+    { label: 'Interactions Logged', value: metrics.interactionsRecorded, tone: 'text-[#4F46E5]', icon: MessageSquare, iconBg: 'bg-indigo-50 text-[#4F46E5]', onClick: () => navigate('/interactions') },
+    { label: 'Pending Promises', value: metrics.pendingCommitments, tone: 'text-[#F59E0B]', icon: Clock, iconBg: 'bg-amber-50 text-[#F59E0B]', onClick: () => navigate('/commitments') },
+    { label: 'Overdue Promises', value: metrics.overdueCommitments, tone: 'text-[#EF4444]', icon: AlertTriangle, iconBg: 'bg-rose-50 text-[#EF4444]', onClick: () => navigate('/commitments') },
+    { label: 'High-Risk Accounts', value: metrics.highRiskRelationships, tone: 'text-[#EF4444]', icon: ShieldAlert, iconBg: 'bg-rose-50 text-[#EF4444]', onClick: () => navigate('/insights') },
   ];
 
   return (
@@ -133,7 +152,7 @@ export function OverviewPage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-              Good evening, Alex
+              {greeting}, {firstName}
             </h1>
             <Badge dot variant={systemStatus.hindsight.connected ? 'emerald' : 'amber'}>
               {systemStatus.hindsight.connected
@@ -180,7 +199,7 @@ export function OverviewPage() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-slate-900">Daily Relationship Intelligence Summary</span>
-              <Badge variant="indigo">Grounded in Live DB</Badge>
+              <Badge variant="indigo">Grounded in customer records</Badge>
             </div>
             <p className="text-xs text-slate-600 mt-1 leading-relaxed">{dailyBriefSummary}</p>
           </div>
@@ -203,10 +222,15 @@ export function OverviewPage() {
             key={k.label}
             type="button"
             onClick={k.onClick}
-            className="text-left bg-white rounded-xl border border-slate-200/90 p-3.5 hover:border-indigo-300 hover:shadow-xs transition-all"
+            className="text-left bg-white rounded-xl border border-[#E2E8F0] p-3.5 hover:border-indigo-300 hover:shadow-xs transition-all"
           >
-            <div className="text-[11px] font-medium text-slate-500">{k.label}</div>
-            <div className={`text-2xl font-semibold tabular-nums mt-1 ${k.tone}`}>{k.value}</div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-medium text-[#64748B]">{k.label}</div>
+              <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${k.iconBg}`}>
+                <k.icon className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <div className={`text-2xl font-semibold tabular-nums mt-1.5 ${k.tone}`}>{k.value}</div>
           </button>
         ))}
       </div>

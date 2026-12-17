@@ -3,7 +3,7 @@ services:
     name: promise-relationship-intelligence
     runtime: node
     plan: free
-    buildCommand: npm run install:all && npm run build
+    buildCommand: npm run install:all && npm --prefix server run build && npm --prefix client run build -- --configLoader runner
     startCommand: npm start
     envVars:
       - key: NODE_ENV
@@ -18,3 +18,15 @@ services:
         sync: false
       - key: HINDSIGHT_API_KEY
         sync: false
+      - key: PROMISE_ADMIN_USERNAME
+        sync: false
+      - key: PROMISE_ADMIN_PASSWORD
+        sync: false
+      - key: PROMISE_MEMBER_USERNAME
+        sync: false
+      - key: PROMISE_MEMBER_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SUPPORTMIND_SQLITE_EPHEMERAL
+        value: "true"

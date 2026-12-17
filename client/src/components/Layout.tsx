@@ -4,52 +4,34 @@ import {
   LayoutDashboard,
   Building2,
   MessageSquareText,
-  CheckSquare,
-  FileText,
-  Sparkles,
   BrainCircuit,
   Settings,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   Bell,
   Menu,
   X,
   AlertCircle,
   ChevronRight,
+  History,
+  LogOut,
 } from 'lucide-react';
 import { api } from '../api/client';
 import type { Insight, SystemStatus } from '../types';
-import { Badge } from './ui/Badge';
 
-const NAV_GROUPS = [
-  {
-    label: 'Workspace',
-    items: [
-      { to: '/', label: 'Overview', icon: LayoutDashboard },
-      { to: '/customers', label: 'Customers', icon: Building2 },
-      { to: '/interactions', label: 'Interactions', icon: MessageSquareText },
-      { to: '/commitments', label: 'Commitments', icon: CheckSquare },
-    ],
-  },
-  {
-    label: 'Intelligence',
-    items: [
-      { to: '/briefings', label: 'Meeting Briefings', icon: FileText },
-      { to: '/insights', label: 'AI Insights', icon: Sparkles },
-      { to: '/memory', label: 'Memory Center', icon: BrainCircuit },
-    ],
-  },
-  {
-    label: 'System',
-    items: [{ to: '/settings', label: 'Settings', icon: Settings }],
-  },
+const NAV_ITEMS = [
+  { to: '/overview', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/', label: 'AI Chat', icon: MessageSquareText },
+  { to: '/customers', label: 'Customers', icon: Building2 },
+  { to: '/memory', label: 'Memory Center', icon: BrainCircuit },
+  { to: '/interactions', label: 'Conversation History', icon: History },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
-  '/': 'Command Center',
+  '/': 'AI Support Chat',
+  '/overview': 'Dashboard',
   '/customers': 'Customers',
-  '/interactions': 'Interactions',
+  '/interactions': 'Conversation History',
   '/commitments': 'Commitments',
   '/briefings': 'Meeting Briefings',
   '/insights': 'AI Insights',
@@ -58,7 +40,6 @@ const ROUTE_TITLES: Record<string, string> = {
 };
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
@@ -102,7 +83,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       : ROUTE_TITLES[location.pathname] || 'PROMISE';
 
   return (
-    <div className="min-h-screen flex bg-[#F9FAFB] text-[#0B1324]">
+    <div className="min-h-screen flex bg-[#F5F7FF] text-[#17213D]">
       {mobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-[1px] lg:hidden"
@@ -112,43 +93,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 h-screen bg-white border-r border-slate-200/90 flex flex-col transition-all duration-200 ${
-          collapsed ? 'w-[68px]' : 'w-60'
-        } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+        className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-62 bg-[#111A3A] text-white flex flex-col transition-transform duration-200 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
       >
         {/* Brand */}
-        <div className="h-14 px-3.5 flex items-center justify-between border-b border-slate-100 shrink-0">
+        <div className="h-17 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
           <button
             type="button"
             onClick={() => navigate('/')}
             className="flex items-center gap-2.5 overflow-hidden text-left"
           >
-            <div className="w-8 h-8 rounded-lg bg-[#0B1324] flex items-center justify-center text-white shrink-0 shadow-xs">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M6 19V5h6.5a4.5 4.5 0 0 1 0 9H6"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <circle cx="17.5" cy="17.5" r="2.5" fill="#6366F1" />
+            <div className="w-8 h-8 rounded-xl bg-[#5D4BFF] flex items-center justify-center text-white shrink-0 shadow-sm">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-9.5A7.5 7.5 0 0 1 10.5 4h2A7.5 7.5 0 0 1 20 11.5Z" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
               </svg>
             </div>
-            {!collapsed && (
-              <div className="leading-tight min-w-0">
-                <div className="font-semibold text-[13px] tracking-tight text-slate-900">PROMISE</div>
-                <div className="text-[10px] text-slate-500 truncate">Relationships. Remembered.</div>
+            <div className="leading-tight min-w-0">
+                <div className="font-semibold text-[13px] tracking-tight text-white">SupportMind AI</div>
+                <div className="text-[10px] text-slate-400 truncate">Remember. Support. Grow.</div>
               </div>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            className="hidden lg:flex p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <PanelLeftOpen className="w-3.5 h-3.5" /> : <PanelLeftClose className="w-3.5 h-3.5" />}
           </button>
           <button
             type="button"
@@ -160,79 +124,64 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Navigation Groups */}
-        <nav className="flex-1 px-2.5 py-3 space-y-5 overflow-y-auto">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label}>
-              {!collapsed && (
-                <div className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  {group.label}
-                </div>
-              )}
-              <div className="space-y-0.5">
-                {group.items.map(({ to, label, icon: Icon }) => (
-                  <NavLink
-                    key={to}
-                    to={to}
-                    end={to === '/'}
-                    onClick={() => setMobileOpen(false)}
-                    title={collapsed ? label : undefined}
-                    className={({ isActive }) =>
-                      `group relative flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all ${
-                        isActive
-                          ? 'bg-indigo-50/80 text-indigo-700'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
-                      }`
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        {isActive && (
-                          <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" />
-                        )}
-                        <Icon
-                          className={`w-4 h-4 shrink-0 ${
-                            isActive ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600'
-                          }`}
-                        />
-                        {!collapsed && <span className="truncate">{label}</span>}
-                      </>
-                    )}
-                  </NavLink>
-                ))}
-              </div>
-            </div>
-          ))}
+        <nav className="flex-1 px-3 py-5 overflow-y-auto">
+          <div className="space-y-1">
+            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) =>
+                  `group relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[12px] font-medium transition-all ${
+                    isActive
+                      ? 'bg-[#5D4BFF] text-white shadow-[0_5px_16px_rgba(74,61,232,0.28)]'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-white'}`} />
+                    <span className="truncate">{label}</span>
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
         </nav>
 
-        {/* System Status Footer */}
-        {!collapsed && status && (
-          <div className="p-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => navigate('/memory')}
-              className="w-full text-left p-2.5 rounded-lg bg-slate-50/90 hover:bg-slate-100/80 border border-slate-200/70 transition-colors space-y-1.5"
-            >
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-medium text-slate-600">Hindsight</span>
-                <Badge dot variant={status.hindsight.connected ? 'emerald' : 'amber'}>
-                  {status.hindsight.connected ? status.hindsight.mode : 'Demo'}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-medium text-slate-600">LLM Engine</span>
-                <Badge dot variant={status.llm.configured ? 'indigo' : 'amber'}>
-                  {status.llm.configured ? 'Groq' : 'Demo'}
-                </Badge>
+        <div className="px-4 pb-4 mt-auto">
+          {status && (
+            <button type="button" onClick={() => navigate('/memory')} className="w-full text-left p-3 mb-3 rounded-xl bg-white/6 border border-white/10 hover:bg-white/10 transition-colors">
+              <div className="flex items-center justify-between text-[10px]">
+                <span className="font-medium text-slate-300">Memory status</span>
+                <span className={`flex items-center gap-1 ${status.hindsight.connected ? 'text-emerald-300' : 'text-amber-300'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${status.hindsight.connected ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                  {status.hindsight.connected ? 'Connected' : 'Demo mode'}
+                </span>
               </div>
             </button>
+          )}
+          <div className="flex items-center gap-2.5 border-t border-white/10 pt-3">
+            <div className="w-8 h-8 rounded-full bg-[#5748DF] text-white font-semibold text-[10px] flex items-center justify-center shrink-0">
+              {user.avatar_initials}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-medium text-white truncate">{user.name}</div>
+              <div className="text-[9px] text-slate-400 truncate">{user.email}</div>
+            </div>
+            <button type="button" onClick={() => { void api.logout().catch(() => {}).finally(() => window.location.reload()); }} className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/10" aria-label="Sign out" title="Sign out">
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
           </div>
-        )}
+        </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Navigation Bar */}
-        <header className="sticky top-0 z-30 h-14 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 lg:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-14 bg-white/85 backdrop-blur-md border-b border-[#e7eafd] px-4 lg:px-7 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -243,7 +192,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <Menu className="w-5 h-5" />
             </button>
             <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500">
-              <span className="font-medium text-slate-400">PROMISE</span>
+              <span className="font-medium text-slate-400">SupportMind AI</span>
               <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
               <span className="font-semibold text-slate-800">{currentSectionTitle}</span>
             </div>
@@ -256,8 +205,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search accounts, contacts..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200/90 rounded-lg placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all"
+                placeholder="Search customers, issues..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F5F6FC] border border-transparent rounded-lg placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 transition-all"
               />
             </form>
 
@@ -331,7 +280,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 }}
                 className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-lg hover:bg-slate-100 transition-colors"
               >
-                <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-semibold text-[11px] flex items-center justify-center">
+                <div className="w-7 h-7 rounded-full bg-[#18234B] text-white font-semibold text-[11px] flex items-center justify-center">
                   {user.avatar_initials}
                 </div>
                 <div className="hidden md:block text-left leading-tight">
@@ -373,7 +322,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-7 max-w-[1360px] w-full mx-auto">
+        <main className={`flex-1 min-w-0 w-full mx-auto ${location.pathname === '/' ? 'flex flex-col max-w-none p-0 overflow-hidden' : 'max-w-340 px-4 py-6 lg:px-8 lg:py-7'}`}>
           {children}
         </main>
       </div>

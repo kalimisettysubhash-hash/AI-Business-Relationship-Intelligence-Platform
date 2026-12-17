@@ -27,7 +27,7 @@ export function getEnvConfig(): RuntimeConfig {
   const explicitMode = (process.env.HINDSIGHT_MODE || '').trim().toLowerCase();
 
   let hindsightMode: 'cloud' | 'local' | 'demo' = 'demo';
-  if (explicitMode === 'cloud' && hindsightApiKey) {
+  if (explicitMode === 'cloud') {
     hindsightMode = 'cloud';
   } else if (explicitMode === 'local' && hindsightApiUrl) {
     hindsightMode = 'local';

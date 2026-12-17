@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
-import { recallCustomerMemories } from '../services/hindsightService.js';
+import { recallCustomerMemories, retainCustomerMemory } from '../services/hindsightService.js';
 import { answerQuestionWithLlm } from '../services/llmService.js';
 import { syncOverdueCommitments } from '../services/intelligenceService.js';
 
@@ -9,6 +10,47 @@ const AskSchema = z.object({
   question: z.string().trim().min(2, 'Please enter a question'),
   customer_id: z.coerce.number().int().positive().nullable().optional().default(null),
 });
+
+function extractUsefulChatMemory(question: string): string | null {
+  const sentences = question
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  const durableInformation = /\b(?:prefer|prefers|like|likes|always|usually|recurring|keeps?|still|continues|tried|attempted|tested|restarted|reinstalled|updated|replaced|fixed|resolved|works now|battery drains?|battery dies|problem|issue|error|fails?|failed|broken|not charging|doesn't work|cannot|can't|unable|my name|i work|i use|i own|my role|my team)\b/i;
+  const usefulSentences = sentences.filter((sentence) => durableInformation.test(sentence));
+  if (usefulSentences.length === 0) return null;
+  return `Customer-reported information: ${usefulSentences.join(' ')}`.slice(0, 1200);
+}
+
+function normalizeMemoryText(value: string): string[] {
+  const stopWords = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'customer', 'reported', 'information']);
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length > 2 && !stopWords.has(token));
+}
+
+function memoryFingerprint(value: string): string {
+  const normalized = value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+  return createHash('sha256').update(normalized).digest('hex');
+}
+
+function isDuplicateMemory(candidate: string, existing: Array<{ text: string; metadata?: Record<string, string> | null }>): boolean {
+  const fingerprint = memoryFingerprint(candidate);
+  const candidateTokens = normalizeMemoryText(candidate);
+  if (candidateTokens.length < 4) return false;
+  return existing.some((memory) => {
+    if (memory.metadata?.memory_fingerprint === fingerprint) return true;
+    const existingText = normalizeMemoryText(memory.text);
+    const existingSet = new Set(existingText);
+    const overlap = candidateTokens.filter((token) => existingSet.has(token)).length;
+    return overlap / candidateTokens.length >= 0.85;
+  });
+}
 
 export function createAssistantRouter(db: Database.Database): Router {
   const router = Router();
@@ -75,6 +117,17 @@ export function createAssistantRouter(db: Database.Database): Router {
           limit: 8,
         });
         memoryMode = recalled.mode;
+        if (!recalled.success) {
+          res.status(503).json({
+            error: `Customer memory retrieval failed; no answer was generated. ${recalled.error || 'Hindsight is unavailable.'}`,
+            memory: {
+              mode: recalled.mode,
+              retrieval: { success: false, isDemo: recalled.isDemo, count: 0 },
+              retention: { attempted: false, retained: false, status: 'skipped' },
+            },
+          });
+          return;
+        }
 
         sections.push(`Customer: ${cu.company_name} (Contact: ${cu.contact_person}, Status: ${cu.relationship_status}, Health: ${cu.health_score}/100)`);
         if (recalled.memories.length > 0) {
@@ -109,13 +162,86 @@ export function createAssistantRouter(db: Database.Database): Router {
           groundedContext: sections.join('\n\n'),
         });
 
+        if (llmReply.error) {
+          res.status(502).json({
+            error: `AI response generation failed. ${llmReply.error}`,
+            memory: {
+              mode: recalled.mode,
+              retrieval: { success: true, isDemo: recalled.isDemo, count: recalled.memories.length },
+              retention: { attempted: false, retained: false, status: 'skipped' },
+            },
+          });
+          return;
+        }
+
+        const memoryCandidate = extractUsefulChatMemory(question);
+        let retention: {
+          attempted: boolean;
+          retained: boolean;
+          success: boolean;
+          status: string;
+          mode: 'cloud' | 'local' | 'demo';
+          error?: string;
+          reason?: string;
+        };
+        if (!memoryCandidate) {
+          retention = {
+            attempted: false,
+            retained: false,
+            success: false,
+            status: 'skipped',
+            mode: recalled.mode,
+            reason: 'No durable customer information was identified.',
+          };
+        } else if (isDuplicateMemory(memoryCandidate, recalled.memories)) {
+          retention = {
+            attempted: false,
+            retained: false,
+            success: false,
+            status: 'duplicate',
+            mode: recalled.mode,
+            reason: 'Similar information is already present in this customer memory bank.',
+          };
+        } else {
+          const retained = await retainCustomerMemory(db, {
+            customerId: cu.id,
+            bankId: cu.hindsight_bank_id,
+            content: memoryCandidate,
+            context: 'AI Support Chat customer issue, troubleshooting, preference, or resolution',
+            memoryType: 'experience',
+            metadata: {
+              source: 'ai_support_chat',
+              memory_fingerprint: memoryFingerprint(memoryCandidate),
+            },
+          });
+          retention = {
+            attempted: true,
+            retained: retained.success && retained.status === 'retained',
+            success: retained.success,
+            status: retained.status,
+            mode: retained.mode,
+            ...(retained.error ? { error: retained.error } : {}),
+          };
+        }
+
+        const memoryWarning = retention.error
+          ? `The answer was generated, but customer memory could not be saved: ${retention.error}`
+          : recalled.isDemo
+            ? 'Demo Memory Mode is active; this information is stored only in the local demo memory store.'
+            : undefined;
+
         res.json({
           answer: llmReply.answer,
           mode: llmReply.mode,
           memoryMode,
           scopedCustomer: { id: cu.id, company_name: cu.company_name },
           sources,
-          error: llmReply.error || null,
+          error: memoryWarning || null,
+          memory: {
+            mode: recalled.mode,
+            retrieval: { success: true, isDemo: recalled.isDemo, count: recalled.memories.length },
+            retention,
+          },
         });
         return;
       }
@@ -166,6 +292,11 @@ export function createAssistantRouter(db: Database.Database): Router {
         groundedContext: sections.join('\n\n'),
       });
 
+      if (llmReply.error) {
+        res.status(502).json({ error: `AI response generation failed. ${llmReply.error}` });
+        return;
+      }
+
       res.json({
         answer: llmReply.answer,
         mode: llmReply.mode,
@@ -173,6 +304,11 @@ export function createAssistantRouter(db: Database.Database): Router {
         scopedCustomer: null,
         sources,
         error: llmReply.error || null,
+        memory: {
+          mode: 'demo' as const,
+          retrieval: { success: false, isDemo: true, count: 0 },
+          retention: { attempted: false, retained: false, success: false, status: 'skipped', reason: 'No customer was selected.' },
+        },
       });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Assistant request failed' });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, X, Send, Loader2, BrainCircuit, AlertCircle, Database } from 'lucide-react';
+import { Sparkles, X, Send, Loader2, BrainCircuit, AlertCircle, Database, RotateCcw } from 'lucide-react';
 import { api } from '../api/client';
 import type { Customer } from '../types';
 import { Badge } from './ui/Badge';
@@ -22,19 +22,19 @@ const SAMPLE_QUESTIONS = [
   'Which customers have overdue follow-ups?',
 ];
 
+const INITIAL_MESSAGE: Message = {
+  id: 'welcome',
+  role: 'assistant',
+  text: 'Ask anything about customer history, requirements, objections, or open promises. Every answer is grounded in SQLite records and Hindsight memory.',
+};
+
 export function FloatingAssistant() {
   const [open, setOpen] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: 'Ask anything about customer history, requirements, objections, or open promises. Every answer is grounded in SQLite records and Hindsight memory.',
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
 
   useEffect(() => {
     if (open && customers.length === 0) {
@@ -117,14 +117,25 @@ export function FloatingAssistant() {
                 <div className="text-[10px] text-slate-400">Hindsight Memory + CRM Grounding</div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
-              aria-label="Close assistant"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setMessages([INITIAL_MESSAGE])}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                title="Clear conversation"
+                aria-label="Clear conversation"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                aria-label="Close assistant"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <div className="px-4 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center gap-2">

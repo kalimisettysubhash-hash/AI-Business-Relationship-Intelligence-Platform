@@ -23,4 +23,8 @@ export const api = {
   put: <T>(path: string, body: unknown) =>
     request<T>(path, { method: 'PUT', body: JSON.stringify(body) }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
+  login: <T>(username: string, password: string) =>
+    request<T>('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  logout: <T>() => request<T>('/auth/logout', { method: 'POST', body: '{}' }),
+  session: <T>() => request<T>('/auth/session'),
 };

@@ -7,10 +7,10 @@ import { retainCustomerMemory } from '../services/hindsightService.js';
 const InteractionInputSchema = z.object({
   customer_id: z.coerce.number().int().positive('Customer is required'),
   interaction_type: z.enum(['meeting', 'call', 'email', 'negotiation', 'follow_up', 'other']),
-  interaction_date: z.string().trim().min(1, 'Date and time are required'),
-  participants: z.string().trim().optional().default(''),
-  subject: z.string().trim().min(1, 'Subject is required'),
-  raw_notes: z.string().trim().min(5, 'Conversation notes are required'),
+  interaction_date: z.string().trim().datetime({ offset: true, message: 'Date and time must be ISO-8601' }),
+  participants: z.string().trim().max(500).optional().default(''),
+  subject: z.string().trim().min(1, 'Subject is required').max(200),
+  raw_notes: z.string().trim().min(5, 'Conversation notes are required').max(100000),
   requirements_text: z.string().trim().optional().default(''),
   objections_text: z.string().trim().optional().default(''),
   pricing_text: z.string().trim().optional().default(''),
@@ -42,8 +42,8 @@ async function processInteractionPipeline(
 
   const aiStatus = aiResult.error ? 'failed' : aiResult.mode === 'groq' ? 'processed' : 'demo';
 
-  // Clear previous extracted facts for this interaction on retry
-  db.prepare('DELETE FROM extracted_facts WHERE interaction_id = ?').run(interactionId);
+  // Replace only AI-generated facts on retry; preserve manually recorded facts.
+  db.prepare("DELETE FROM extracted_facts WHERE interaction_id = ? AND source_type = 'ai'").run(interactionId);
 
   const insertFact = db.prepare(`
     INSERT INTO extracted_facts (interaction_id, customer_id, category, content, source_type)
@@ -62,27 +62,25 @@ async function processInteractionPipeline(
     for (const d of extracted.decisions) insertFact.run(interactionId, customer.id, 'decision', d, sourceType);
     for (const fu of extracted.followUpActions) insertFact.run(interactionId, customer.id, 'follow_up', fu, sourceType);
 
-    // Insert extracted commitments only if not already present for this interaction
-    const existingCommCount = (
-      db.prepare('SELECT COUNT(*) as c FROM commitments WHERE interaction_id = ?').get(interactionId) as { c: number }
-    ).c;
-
-    if (existingCommCount === 0) {
-      const insertCommitment = db.prepare(`
-        INSERT INTO commitments (customer_id, interaction_id, title, description, responsible_person, due_date, priority, status, is_demo)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0)
-      `);
-      for (const cm of extracted.commitments) {
-        insertCommitment.run(
-          customer.id,
-          interactionId,
-          cm.title,
-          cm.description,
-          cm.responsiblePerson,
-          cm.dueDate || null,
-          cm.priority
-        );
-      }
+    // Reconcile only AI suggestions. Human-confirmed commitments are preserved.
+    db.prepare("DELETE FROM commitments WHERE interaction_id = ? AND source_type = 'ai' AND review_status = 'suggested'").run(interactionId);
+    const insertCommitment = db.prepare(`
+      INSERT INTO commitments (
+        customer_id, interaction_id, title, description, responsible_person,
+        due_date, priority, status, source_type, review_status, confidence, is_demo
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'ai', 'suggested', NULL, 0)
+    `);
+    for (const cm of extracted.commitments) {
+      insertCommitment.run(
+        customer.id,
+        interactionId,
+        cm.title,
+        cm.description,
+        cm.responsiblePerson,
+        cm.dueDate || null,
+        cm.priority
+      );
     }
 
     db.prepare(`
@@ -176,6 +174,18 @@ export function createInteractionsRouter(db: Database.Database): Router {
 
   router.post('/', async (req, res) => {
     try {
+      const idempotencyKey = typeof req.headers['idempotency-key'] === 'string'
+        ? req.headers['idempotency-key'].trim().slice(0, 200)
+        : '';
+      if (idempotencyKey) {
+        const existing = db.prepare(
+          'SELECT response_status, response_json FROM idempotency_records WHERE key = ? AND route = ?'
+        ).get(idempotencyKey, 'POST /api/interactions') as { response_status: number; response_json: string } | undefined;
+        if (existing) {
+          res.status(existing.response_status).json(JSON.parse(existing.response_json));
+          return;
+        }
+      }
       const parsed = InteractionInputSchema.safeParse(req.body);
       if (!parsed.success) {
         res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid interaction data' });
@@ -229,10 +239,17 @@ export function createInteractionsRouter(db: Database.Database): Router {
         .prepare('SELECT i.*, cu.company_name FROM interactions i JOIN customers cu ON cu.id = i.customer_id WHERE i.id = ?')
         .get(interactionId);
 
-      res.status(201).json({
+      const responseBody = {
         interaction: saved,
         processing,
-      });
+      };
+      if (idempotencyKey) {
+        db.prepare(`
+          INSERT OR REPLACE INTO idempotency_records (key, route, response_status, response_json)
+          VALUES (?, 'POST /api/interactions', 201, ?)
+        `).run(idempotencyKey, JSON.stringify(responseBody));
+      }
+      res.status(201).json(responseBody);
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to record interaction' });
     }

@@ -150,6 +150,10 @@ Edit `.env` to configure optional live credentials:
 
 SQLite (`server/data/promise.db`) is automatically created, migrated (`SCHEMA_SQL`), and seeded with 5 realistic fictional companies on first startup. You can reset the demo dataset anytime from **Settings → Reset Demo Data**.
 
+### Render Free storage limitation
+
+The Render Free web service uses an ephemeral filesystem. SupportMind AI creates and initializes its SQLite database at startup when the file is absent, then seeds the five sample customers only when the customer table is empty. Startup does not reset an existing database. However, SQLite data on Render Free can be lost when the service restarts, spins down, or redeploys; this service has no persistent disk. Do not treat customer records, interactions, or SQLite-to-Hindsight bank mappings as durable on this plan. Hindsight Cloud memories are stored remotely and are not erased when SQLite is lost, but a missing customer record or bank mapping can prevent the application from finding those memories. The Render configuration enables an explicit startup warning for this limitation.
+
 ### 4. Start the Application
 
 **Development mode (hot-reloading API + Vite frontend):**

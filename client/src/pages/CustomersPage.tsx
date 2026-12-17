@@ -262,7 +262,7 @@ export function CustomersPage() {
                         <div>
                           <div className="font-semibold text-slate-900 flex items-center gap-1.5 group-hover:text-indigo-700 transition-colors">
                             {c.company_name}
-                            {c.is_demo === 1 && <Badge variant="neutral">Demo</Badge>}
+                            {c.is_demo === 1 && <Badge variant="neutral">Sample</Badge>}
                           </div>
                           <div className="text-[11px] text-slate-500">
                             {c.industry} · {c.company_size}

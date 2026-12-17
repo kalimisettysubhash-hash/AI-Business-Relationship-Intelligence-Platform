@@ -1,3 +1,17 @@
+export const HINDSIGHT_BANK_PROVISIONING_LOGS_SQL = `
+CREATE TABLE IF NOT EXISTS hindsight_bank_provisioning_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+  bank_id TEXT NOT NULL,
+  operation TEXT NOT NULL CHECK (operation = 'provision'),
+  status TEXT NOT NULL CHECK (status IN ('created', 'already_exists', 'dry_run', 'failed', 'demo')),
+  success INTEGER NOT NULL CHECK (success IN (0, 1)),
+  mode TEXT NOT NULL CHECK (mode IN ('cloud', 'local', 'demo')),
+  details TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`;
+
 export const SCHEMA_SQL = `
 PRAGMA foreign_keys = ON;
 
@@ -29,6 +43,8 @@ CREATE TABLE IF NOT EXISTS customers (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+${HINDSIGHT_BANK_PROVISIONING_LOGS_SQL}
 
 CREATE TABLE IF NOT EXISTS contacts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,6 +102,9 @@ CREATE TABLE IF NOT EXISTS commitments (
   due_date TEXT,
   priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high', 'urgent')),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed', 'overdue', 'cancelled')),
+  source_type TEXT NOT NULL DEFAULT 'manual' CHECK (source_type IN ('manual', 'ai', 'demo')),
+  review_status TEXT NOT NULL DEFAULT 'confirmed' CHECK (review_status IN ('confirmed', 'suggested')),
+  confidence REAL,
   is_demo INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -146,10 +165,34 @@ CREATE TABLE IF NOT EXISTS app_settings (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS processing_jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_type TEXT NOT NULL CHECK (job_type IN ('interaction_ai', 'hindsight_retain')),
+  interaction_id INTEGER REFERENCES interactions(id) ON DELETE CASCADE,
+  customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  idempotency_key TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'completed', 'failed', 'dead_letter')),
+  attempt_count INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  next_retry_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS idempotency_records (
+  key TEXT PRIMARY KEY,
+  route TEXT NOT NULL,
+  response_status INTEGER,
+  response_json TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_interactions_customer ON interactions(customer_id);
 CREATE INDEX IF NOT EXISTS idx_commitments_customer ON commitments(customer_id);
 CREATE INDEX IF NOT EXISTS idx_commitments_status ON commitments(status);
 CREATE INDEX IF NOT EXISTS idx_extracted_facts_customer ON extracted_facts(customer_id);
 CREATE INDEX IF NOT EXISTS idx_memory_logs_customer ON memory_logs(customer_id);
 CREATE INDEX IF NOT EXISTS idx_demo_memories_customer ON demo_memories(customer_id);
+CREATE INDEX IF NOT EXISTS idx_processing_jobs_status ON processing_jobs(status, next_retry_at);
+CREATE INDEX IF NOT EXISTS idx_processing_jobs_interaction ON processing_jobs(interaction_id);
 `;

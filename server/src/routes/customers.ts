@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
-import { recallCustomerMemories, reflectCustomerMemories } from '../services/hindsightService.js';
+import {
+  provisionCustomerMemoryBank,
+  recallCustomerMemories,
+  reflectCustomerMemories,
+} from '../services/hindsightService.js';
 import { syncOverdueCommitments } from '../services/intelligenceService.js';
 
 const CustomerInputSchema = z.object({
@@ -120,7 +124,7 @@ export function createCustomersRouter(db: Database.Database): Router {
     }
   });
 
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     try {
       const parsed = CustomerInputSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -130,37 +134,40 @@ export function createCustomersRouter(db: Database.Database): Router {
       const d = parsed.data;
       const bankId = slugifyBankId(d.company_name);
 
-      const info = db
-        .prepare(`
-          INSERT INTO customers (
-            company_name, industry, contact_person, email, phone, company_size,
-            relationship_owner, relationship_status, health_score, next_follow_up_at,
-            hindsight_bank_id, summary_notes, is_demo
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-        `)
-        .run(
-          d.company_name,
-          d.industry,
-          d.contact_person,
-          d.email,
-          d.phone,
-          d.company_size,
-          d.relationship_owner,
-          d.relationship_status,
-          d.health_score,
-          d.next_follow_up_at || null,
-          bankId,
-          d.summary_notes
-        );
-
-      const customerId = Number(info.lastInsertRowid);
-      db.prepare(`
-        INSERT INTO contacts (customer_id, name, title, email, phone, is_primary)
-        VALUES (?, ?, 'Primary Contact', ?, ?, 1)
-      `).run(customerId, d.contact_person, d.email, d.phone);
-
+      const createCustomer = db.transaction(() => {
+        const info = db
+          .prepare(`
+            INSERT INTO customers (
+              company_name, industry, contact_person, email, phone, company_size,
+              relationship_owner, relationship_status, health_score, next_follow_up_at,
+              hindsight_bank_id, summary_notes, is_demo
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+          `)
+          .run(
+            d.company_name,
+            d.industry,
+            d.contact_person,
+            d.email,
+            d.phone,
+            d.company_size,
+            d.relationship_owner,
+            d.relationship_status,
+            d.health_score,
+            d.next_follow_up_at || null,
+            bankId,
+            d.summary_notes
+          );
+        const customerId = Number(info.lastInsertRowid);
+        db.prepare(`
+          INSERT INTO contacts (customer_id, name, title, email, phone, is_primary)
+          VALUES (?, ?, 'Primary Contact', ?, ?, 1)
+        `).run(customerId, d.contact_person, d.email, d.phone);
+        return customerId;
+      });
+      const customerId = createCustomer();
       const created = db.prepare('SELECT * FROM customers WHERE id = ?').get(customerId);
-      res.status(201).json({ customer: created });
+      const hindsightProvisioning = await provisionCustomerMemoryBank(db, { customerId, bankId });
+      res.status(201).json({ customer: created, hindsightProvisioning });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to create customer' });
     }

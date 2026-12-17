@@ -8,6 +8,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "start": "node dist/index.js",
+    "hindsight:provision-banks": "tsx src/scripts/provisionHindsightBanks.ts",
     "test": "vitest run"
   },
   "dependencies": {

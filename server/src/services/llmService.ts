@@ -6,7 +6,6 @@ import { getEnvConfig } from '../config.js';
 export const RECOMMENDED_GROQ_MODELS = [
   'openai/gpt-oss-120b',
   'qwen/qwen3-32b',
-  'llama-3.3-70b-versatile',
 ];
 
 export const ExtractedCommitmentSchema = z.object({
@@ -444,7 +443,7 @@ export async function answerQuestionWithLlm(
         {
           role: 'system',
           content:
-            'You are PROMISE AI Assistant. Answer strictly using the provided grounded context (database records + Hindsight memories). Do not invent facts. If the answer is not in the context, clearly say so.',
+            'You are SupportMind AI Assistant. Answer using the current customer message and the provided customer-specific database records and Hindsight memories. Never use or infer information from another customer. When a relevant Hindsight memory records an earlier issue, preference, or troubleshooting step, acknowledge it and continue from that point; do not ask the customer to repeat information already present. Do not invent facts. If context is insufficient, say what is known and ask only for the missing detail.',
         },
         {
           role: 'user',

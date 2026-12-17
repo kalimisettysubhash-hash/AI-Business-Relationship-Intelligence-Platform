@@ -169,9 +169,9 @@ export function InteractionsPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Interactions</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Conversation History</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Chronological log of meetings, calls, emails, and negotiations retained in Hindsight memory.
+            Review customer conversations, interactions, and details remembered by your assistant.
           </p>
         </div>
         <button
@@ -247,7 +247,7 @@ export function InteractionsPage() {
           <option value="">All Customers</option>
           {customers.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.company_name}
+              {c.company_name}{c.is_demo ? ' (Sample Customer)' : ''}
             </option>
           ))}
         </select>
@@ -282,7 +282,7 @@ export function InteractionsPage() {
         <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-px before:bg-slate-200">
           {interactions.map((it) => (
             <div key={it.id} className="relative bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
-              <span className="absolute -left-[22px] top-6 w-3 h-3 rounded-full bg-white border-2 border-indigo-600" />
+              <span className="absolute -left-5.5 top-6 w-3 h-3 rounded-full bg-white border-2 border-indigo-600" />
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <CompanyAvatar name={it.company_name || 'Account'} size="sm" />
@@ -293,6 +293,7 @@ export function InteractionsPage() {
                   >
                     {it.company_name}
                   </button>
+                  {it.is_demo === 1 && <Badge variant="amber">Sample</Badge>}
                   <span className="text-slate-300">/</span>
                   <span className="text-sm font-semibold text-slate-900">{it.subject}</span>
                 </div>
@@ -370,7 +371,7 @@ export function InteractionsPage() {
                 <option value="">Select customer...</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.company_name}
+                    {c.company_name}{c.is_demo ? ' (Sample Customer)' : ''}
                   </option>
                 ))}
               </select>

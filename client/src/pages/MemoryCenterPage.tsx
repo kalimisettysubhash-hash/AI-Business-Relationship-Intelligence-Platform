@@ -158,7 +158,7 @@ export function MemoryCenterPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Hindsight Memory Center</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Memory Center</h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Persistent relationship memory per customer bank — inspect remembered facts, run Recall/Reflect, and test grounded Q&A.
           </p>
@@ -219,11 +219,17 @@ export function MemoryCenterPage() {
           >
             {customers.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.company_name} ({c.hindsight_bank_id})
+                {c.company_name}{c.is_demo ? ' (Sample Customer)' : ''} ({c.hindsight_bank_id})
               </option>
             ))}
           </select>
         </div>
+
+        {selectedCustomer?.is_demo === 1 && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+            Sample customer data — these are seeded customer records. Memory connectivity and mode are shown separately above.
+          </div>
+        )}
 
         {/* Remembered Facts, Commitments & Preferences Snapshot */}
         {snapshotLoading ? (
@@ -352,7 +358,7 @@ export function MemoryCenterPage() {
               <input
                 value={askInput}
                 onChange={(e) => setAskInput(e.target.value)}
-                placeholder="Ask PROMISE about this customer..."
+                placeholder="Ask SupportMind AI about this customer..."
                 className="flex-1 px-3 py-2 text-xs border border-slate-200 rounded-lg"
               />
               <button
