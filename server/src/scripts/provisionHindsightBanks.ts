@@ -7,7 +7,7 @@ import { provisionExistingCustomerBanks } from '../services/hindsightService.js'
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const serverDirectory = path.resolve(scriptDirectory, '../..');
 const databasePath = path.join(serverDirectory, 'data', 'promise.db');
-const args = new Set(process.argv.slice(2));
+const args = new Set<string>(process.argv.slice(2));
 
 if ([...args].some((arg) => !['--apply', '--dry-run'].includes(arg)) || (args.has('--apply') && args.has('--dry-run'))) {
   throw new Error('Use no options or --dry-run to preview, and --apply to provision missing banks.');
